@@ -2,23 +2,33 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.engine.AspectRatioPreset
 import com.example.engine.BackgroundMode
 import com.example.engine.CanvasBackgroundConfig
+import com.example.engine.CustomCanvasShape
+import com.example.engine.CustomShapeType
 import com.example.engine.ProceduralRenderer
 import com.example.engine.WallpaperParams
 import com.example.engine.WallpaperPatternType
+import com.example.palette.ColorPalette
+import com.example.palette.GradientType
 import com.example.palette.PaletteEngine
 import com.example.ui.BottomDockMode
 import com.example.ui.GeneratorStyleSheet
 import com.example.ui.HomeBottomDock
 import com.example.ui.HapticStrength
+import com.example.ui.StudioDesignRepository
 import com.example.ui.ThemeMode
 import com.example.ui.WallpaperStudioTopBar
 import com.example.ui.WallpaperViewModel
@@ -152,34 +162,39 @@ class ExampleRobolectricTest {
 
     composeTestRule.setContent {
       MyApplicationTheme(dynamicMonetEnabled = false, themeMode = ThemeMode.LIGHT) {
-        WallpaperStudioTopBar(
-          activePatternName = "M3 Blooms",
-          activeSubTypeName = "Botanical Poster",
-          aspectRatio = AspectRatioPreset.PHONE_TALL,
-          showLauncherMockup = false,
-          hapticStrength = HapticStrength.OFF,
-          onTitleClick = {},
-          onAspectRatioClick = {},
-          onToggleLauncherMockup = { mockupToggled = true },
-          onFullscreenClick = {},
-          onExportClick = {},
-          onSettingsClick = {}
-        )
-        HomeBottomDock(
-          patternIcon = getPatternIcon(WallpaperPatternType.EXPRESSIVE_BLOOMS),
-          patternName = "M3 Blooms",
-          palette = PaletteEngine.PRESET_ALPINE_MIST,
-          dockMode = BottomDockMode.DETACHED_CAPSULE,
-          isStudioMode = false,
-          canUndoSeed = true,
-          onOpenStyleSheet = { styleClicked = true },
-          onToggleStudio = {},
-          onGenerate = { generateClicked = true },
-          onUndoSeed = { undoClicked = true },
-          onOpenPaletteSheet = {},
-          onSaveStylePreset = {},
-          onExportWallpaper = {}
-        )
+        Column(
+          modifier = Modifier.fillMaxSize(),
+          verticalArrangement = Arrangement.SpaceBetween
+        ) {
+          WallpaperStudioTopBar(
+            activePatternName = "M3 Blooms",
+            activeSubTypeName = "Botanical Poster",
+            aspectRatio = AspectRatioPreset.PHONE_TALL,
+            showLauncherMockup = false,
+            hapticStrength = HapticStrength.OFF,
+            onTitleClick = {},
+            onAspectRatioClick = {},
+            onToggleLauncherMockup = { mockupToggled = true },
+            onFullscreenClick = {},
+            onExportClick = {},
+            onSettingsClick = {}
+          )
+          HomeBottomDock(
+            patternIcon = getPatternIcon(WallpaperPatternType.EXPRESSIVE_BLOOMS),
+            patternName = "M3 Blooms",
+            palette = PaletteEngine.PRESET_ALPINE_MIST,
+            dockMode = BottomDockMode.DETACHED_CAPSULE,
+            isStudioMode = false,
+            canUndoSeed = true,
+            onOpenStyleSheet = { styleClicked = true },
+            onToggleStudio = {},
+            onGenerate = { generateClicked = true },
+            onUndoSeed = { undoClicked = true },
+            onOpenPaletteSheet = {},
+            onSaveStylePreset = {},
+            onExportWallpaper = {}
+          )
+        }
       }
     }
 
@@ -216,7 +231,73 @@ class ExampleRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag("generator_style_bottom_sheet").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("pattern_card_expressive_blooms").performClick()
+    composeTestRule.onNodeWithTag("pattern_card_expressive_blooms").performScrollTo().performClick()
     assertEquals(WallpaperPatternType.EXPRESSIVE_BLOOMS, selectedPattern)
+  }
+
+  @Test
+  fun `studioDesignRepository_roundTripPreservesFullParams`() {
+    val customPalette = ColorPalette(
+      id = "custom_test_1",
+      name = "Test Botanical",
+      colors = listOf(Color(0xFF102015), Color(0xFF3E6B48), Color(0xFFD8E6CF)),
+      gradientType = GradientType.RADIAL,
+      isDarkBackground = true
+    )
+    val original = WallpaperParams(
+      patternType = WallpaperPatternType.EXPRESSIVE_BLOOMS,
+      subTypeIndex = 2,
+      seed = 987654L,
+      scale = 1.45f,
+      complexity = 1.8f,
+      distortion = 0.72f,
+      lineWidth = 4.5f,
+      colorCycleFreq = 1.6f,
+      rotationDegrees = 45f,
+      isWireframe = true,
+      contrast = 1.25f,
+      brightness = -0.1f,
+      palette = customPalette,
+      aspectRatio = AspectRatioPreset.TABLET,
+      filmGrain = 0.35f,
+      backgroundConfig = CanvasBackgroundConfig(
+        mode = BackgroundMode.LINEAR_GRADIENT,
+        angleDegrees = 135f
+      ),
+      customShapes = listOf(
+        CustomCanvasShape(
+          id = "s1",
+          type = CustomShapeType.CLOVER_4,
+          normalizedX = 0.3f,
+          normalizedY = 0.7f,
+          zIndex = 5
+        )
+      )
+    )
+
+    val json = StudioDesignRepository.serializeParamsToJson(original)
+    val restored = StudioDesignRepository.deserializeParamsFromJson(json)
+    assertNotNull(restored)
+    restored!!
+    assertEquals(original.patternType, restored.patternType)
+    assertEquals(original.subTypeIndex, restored.subTypeIndex)
+    assertEquals(original.seed, restored.seed)
+    assertEquals(original.scale, restored.scale, 0.001f)
+    assertEquals(original.complexity, restored.complexity, 0.001f)
+    assertEquals(original.distortion, restored.distortion, 0.001f)
+    assertEquals(original.lineWidth, restored.lineWidth, 0.001f)
+    assertEquals(original.colorCycleFreq, restored.colorCycleFreq, 0.001f)
+    assertEquals(original.rotationDegrees, restored.rotationDegrees, 0.001f)
+    assertEquals(original.isWireframe, restored.isWireframe)
+    assertEquals(original.contrast, restored.contrast, 0.001f)
+    assertEquals(original.brightness, restored.brightness, 0.001f)
+    assertEquals(original.aspectRatio, restored.aspectRatio)
+    assertEquals(original.filmGrain, restored.filmGrain, 0.001f)
+    assertEquals(original.backgroundConfig.mode, restored.backgroundConfig.mode)
+    assertEquals(original.backgroundConfig.angleDegrees, restored.backgroundConfig.angleDegrees, 0.01f)
+    assertEquals(customPalette.name, restored.palette.name)
+    assertEquals(customPalette.colors.size, restored.palette.colors.size)
+    assertEquals(1, restored.customShapes.size)
+    assertEquals(5, restored.customShapes[0].zIndex)
   }
 }
