@@ -1,16 +1,19 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,18 +21,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Architecture
-import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -45,25 +47,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.palette.ColorPalette
 import kotlinx.coroutines.launch
 
 /**
  * Material 3 Expressive Shape Command Dock for the Home Page.
  * Supports:
- * - FLOATING_PILL / DETACHED_CAPSULE: Elevated 16dp above navigation bar with rounded capsule shape.
- * - ATTACHED_BAR: Docked flush against the bottom edge with edge-to-edge container and integrated export flank.
- * Geometric Controls:
- * - Style: Horizontal pill with tune glyph.
- * - Studio: Asymmetric pill with architecture glyph.
- * - Generate: Prominent center circle/squircle with die glyph and spring bounce.
- * - Palette: Asymmetric tri-dot palette pill.
- * - Save Style: Squircle bookmark badge to save current seed & style preset directly.
+ * - DETACHED_CAPSULE: Elevated floating pill above navigation bar.
+ * - ATTACHED_BAR: Docked flush against bottom edge with integrated export flank.
+ * Features shape-morphing spring feedback on primary shuffle & studio toggles,
+ * plus conditional Seed Undo pill when history is available.
  */
 @Composable
 fun HomeBottomDock(
@@ -72,9 +69,11 @@ fun HomeBottomDock(
     palette: ColorPalette,
     dockMode: BottomDockMode,
     isStudioMode: Boolean,
+    canUndoSeed: Boolean = false,
     onOpenStyleSheet: () -> Unit,
     onToggleStudio: () -> Unit,
     onGenerate: () -> Unit,
+    onUndoSeed: () -> Unit = {},
     onOpenPaletteSheet: () -> Unit,
     onSaveStylePreset: () -> Unit,
     onOpenSavedDesigns: () -> Unit = onSaveStylePreset,
@@ -82,12 +81,26 @@ fun HomeBottomDock(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val motionPhysics = LocalMotionPhysics.current
     val generateBounce = remember { Animatable(1f) }
+    val generateInteraction = remember { MutableInteractionSource() }
+    val isGeneratePressed by generateInteraction.collectIsPressedAsState()
+
+    val generateCorner by animateDpAsState(
+        targetValue = if (isGeneratePressed) 16.dp else 27.dp,
+        animationSpec = motionPhysics.dpSpring,
+        label = "generate_shape_morph"
+    )
+    val studioCorner by animateDpAsState(
+        targetValue = if (isStudioMode) 16.dp else 24.dp,
+        animationSpec = motionPhysics.dpSpring,
+        label = "studio_shape_morph"
+    )
 
     val containerShape = if (dockMode == BottomDockMode.ATTACHED_BAR) {
         RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
     } else {
-        RoundedCornerShape(32.dp)
+        RoundedCornerShape(34.dp)
     }
 
     val containerModifier = if (dockMode == BottomDockMode.ATTACHED_BAR) {
@@ -97,7 +110,7 @@ fun HomeBottomDock(
     } else {
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 16.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .height(68.dp)
     }
 
@@ -105,6 +118,7 @@ fun HomeBottomDock(
         shape = containerShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 8.dp,
+        shadowElevation = 6.dp,
         border = androidx.compose.foundation.BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -155,18 +169,20 @@ fun HomeBottomDock(
                         text = patternName.split(" ").firstOrNull() ?: "Style",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // 2. Studio Toggle Pill (Architecture / Brush glyph)
+            // 2. Studio Toggle Pill (Morphing Circle -> Squircle)
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(studioCorner),
                 color = if (isStudioMode) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(studioCorner))
                     .clickable { onToggleStudio() }
                     .testTag("home_dock_studio_pill")
             ) {
@@ -183,25 +199,48 @@ fun HomeBottomDock(
                 }
             }
 
-            // 3. Prominent Center Floating Generate Button (Circle / Squircle with Die glyph)
+            // Optional Undo Seed Pill
+            AnimatedVisibility(
+                visible = canUndoSeed && !isStudioMode,
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable { onUndoSeed() }
+                        .testTag("home_dock_undo_seed_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = "Previous Seed",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
+
+            // 3. Prominent Center Expressive Morphing Generate Button
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(generateCorner),
                 color = MaterialTheme.colorScheme.primary,
                 shadowElevation = 4.dp,
                 modifier = Modifier
                     .size(54.dp)
                     .scale(generateBounce.value)
-                    .clip(CircleShape)
-                    .clickable {
+                    .clip(RoundedCornerShape(generateCorner))
+                    .clickable(
+                        interactionSource = generateInteraction,
+                        indication = null
+                    ) {
                         scope.launch {
-                            generateBounce.animateTo(
-                                0.86f,
-                                animationSpec = tween(70, easing = FastOutSlowInEasing)
-                            )
-                            generateBounce.animateTo(
-                                1.0f,
-                                animationSpec = tween(120, easing = FastOutSlowInEasing)
-                            )
+                            generateBounce.animateTo(0.88f, animationSpec = motionPhysics.floatSpring)
+                            generateBounce.animateTo(1.0f, animationSpec = motionPhysics.floatSpring)
                         }
                         onGenerate()
                     }
@@ -215,7 +254,7 @@ fun HomeBottomDock(
                         imageVector = Icons.Default.Casino,
                         contentDescription = "Generate Wallpaper",
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(25.dp)
                     )
                 }
             }

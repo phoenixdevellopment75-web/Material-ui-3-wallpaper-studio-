@@ -150,89 +150,98 @@ fun WallpaperCanvasPreview(
 }
 
 @Composable
-fun LauncherMockupOverlay() {
+fun LauncherMockupOverlay(
+    paletteColors: List<Color> = emptyList()
+) {
     val currentTime = remember {
-        val sdf = SimpleDateFormat("h:mm", Locale.getDefault())
-        sdf.format(Date())
+        SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
+    }
+    val currentHour = remember {
+        SimpleDateFormat("HH", Locale.getDefault()).format(Date())
+    }
+    val currentMin = remember {
+        SimpleDateFormat("mm", Locale.getDefault()).format(Date())
     }
     val currentDate = remember {
-        val sdf = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault())
-        sdf.format(Date())
+        SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
     }
+
+    val containerTint = paletteColors.getOrNull(1)?.copy(alpha = 0.78f)
+        ?: MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f)
+    val iconTint = paletteColors.lastOrNull()
+        ?: MaterialTheme.colorScheme.onPrimaryContainer
+    val pillBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+    val pillFg = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.18f))
-            .padding(horizontal = 20.dp, vertical = 24.dp)
+            .padding(horizontal = 24.dp, vertical = 32.dp)
+            .testTag("launcher_mockup_overlay")
     ) {
-        // Status Bar
-        Row(
+        // Material You Pixel-Style Stacked Lockscreen / Home Clock + At-A-Glance Pill
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .align(Alignment.TopCenter)
+                .padding(top = 72.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = currentTime,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.9f)
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
+                shape = CircleShape,
+                color = pillBg,
+                tonalElevation = 4.dp
+            ) {
                 Text(
-                    text = "5G  100%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.9f)
+                    text = currentDate,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pillFg,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = currentHour,
+                    fontSize = 72.sp,
+                    lineHeight = 68.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.94f),
+                    letterSpacing = (-2).sp
+                )
+                Text(
+                    text = currentMin,
+                    fontSize = 72.sp,
+                    lineHeight = 68.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.88f),
+                    letterSpacing = (-2).sp
                 )
             }
         }
 
-        // Center Clock & Date Widget (Material You Display Style)
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 60.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = currentTime,
-                fontSize = 68.sp,
-                fontWeight = FontWeight.Light,
-                color = Color.White.copy(alpha = 0.95f),
-                letterSpacing = (-1).sp
-            )
-            Text(
-                text = currentDate,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = Color.White.copy(alpha = 0.85f)
-            )
-        }
-
-        // Bottom Search Bar & App Dock
+        // Bottom Material You Search Pill & Themed App Icons
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
+                .padding(bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Google-style Search Pill
             Surface(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .height(48.dp),
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.25f),
+                color = pillBg,
                 shadowElevation = 4.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -243,64 +252,52 @@ fun LauncherMockupOverlay() {
                         Icon(
                             Icons.Default.Search,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = pillFg,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Search...",
+                            text = "Search apps & web",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.8f)
+                            color = pillFg.copy(alpha = 0.72f)
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.3f))
+                    Text(
+                        text = currentTime,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = pillFg.copy(alpha = 0.6f)
                     )
                 }
             }
 
-            // App Dock Icons Row
             Row(
                 modifier = Modifier.fillMaxWidth(0.94f),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MockAppIcon(Icons.Default.Phone, Color(0xFF34A853))
-                MockAppIcon(Icons.Default.Chat, Color(0xFF4285F4))
-                MockAppIcon(Icons.Default.Language, Color(0xFFEA4335))
-                MockAppIcon(Icons.Default.CameraAlt, Color(0xFFFBBC05))
-                MockAppIcon(Icons.Default.Settings, Color(0xFF9C27B0))
+                MockAppIcon(Icons.Default.Phone, containerTint, iconTint)
+                MockAppIcon(Icons.Default.Chat, containerTint, iconTint)
+                MockAppIcon(Icons.Default.Language, containerTint, iconTint)
+                MockAppIcon(Icons.Default.CameraAlt, containerTint, iconTint)
+                MockAppIcon(Icons.Default.Settings, containerTint, iconTint)
             }
-
-            // Gesture Navigation Pill
-            Box(
-                modifier = Modifier
-                    .width(72.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.7f))
-            )
         }
     }
 }
 
 @Composable
-private fun MockAppIcon(icon: ImageVector, accentColor: Color) {
+private fun MockAppIcon(icon: ImageVector, containerColor: Color, iconTint: Color) {
     Box(
         modifier = Modifier
-            .size(46.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.35f))
-            .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape),
+            .background(containerColor),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(24.dp)
+            tint = iconTint,
+            modifier = Modifier.size(22.dp)
         )
     }
 }

@@ -209,6 +209,17 @@ object NewGenerativeEngines {
                 style = Paint.Style.STROKE
                 strokeWidth = strokeW * 2f
             }
+            val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(1f, strokeW * 0.75f)
+                color = Color.argb(40, 255, 255, 255)
+            }
+            val ridgePath = Path()
+
+            canvas.save()
+            if (params.rotationDegrees != 0f) {
+                canvas.rotate(params.rotationDegrees, width / 2f, height / 2f)
+            }
 
             // Draw ridges from back (highest y0, lightest tonal) to front (lowest y0, deepest tonal)
             for (i in 0 until layerCount) {
@@ -223,22 +234,23 @@ object NewGenerativeEngines {
                 val phi1 = rng.nextFloat() * 2f * PI.toFloat()
                 val phi2 = rng.nextFloat() * 2f * PI.toFloat()
 
-                val ridgePath = Path()
-                val sampleStep = 12f
+                ridgePath.reset()
+                val sampleStep = max(3f, width / 160f)
 
-                var x = 0f
+                var x = -width * 0.1f
+                val maxX = width * 1.1f
                 val firstY = y0 + a1 * sin(k1 * x + phi1) + a2 * sin(k2 * x + phi2)
                 ridgePath.moveTo(x, firstY)
 
-                while (x <= width + sampleStep) {
+                while (x <= maxX + sampleStep) {
                     val y = y0 + a1 * sin(k1 * x + phi1) + a2 * sin(k2 * x + phi2)
                     ridgePath.lineTo(x, y)
                     x += sampleStep
                 }
 
                 // Close path downwards across canvas bottom
-                ridgePath.lineTo(width, height)
-                ridgePath.lineTo(0f, height)
+                ridgePath.lineTo(maxX, height * 1.15f)
+                ridgePath.lineTo(-width * 0.1f, height * 1.15f)
                 ridgePath.close()
 
                 // Atmospheric tonal depth: progress through palette colors with subtle darkening
@@ -265,17 +277,13 @@ object NewGenerativeEngines {
                     canvas.drawPath(ridgePath, layerPaint)
 
                     // Subtle highlight along ridge crest
-                    val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = max(1f, strokeW * 0.75f)
-                        color = Color.argb(40, 255, 255, 255)
-                    }
                     canvas.drawPath(ridgePath, highlightPaint)
                 } else {
                     layerPaint.color = layerColor
                     canvas.drawPath(ridgePath, layerPaint)
                 }
             }
+            canvas.restore()
         }
     }
 

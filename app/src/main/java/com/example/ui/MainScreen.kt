@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -287,13 +288,8 @@ fun MainScreen(
                     isFullscreen = uiState.isFullscreenPreview,
                     showLauncherMockup = uiState.showLauncherMockup,
                     paletteColors = uiState.params.palette.colors,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (uiState.isFullscreenPreview) {
-                                Modifier.clickable { viewModel.toggleFullscreen() }
-                            } else Modifier
-                        )
+                    onFullscreenTap = { viewModel.toggleFullscreen() },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }
@@ -305,7 +301,9 @@ fun MainScreen(
             // Top App Bar
             WallpaperStudioTopBar(
                 activePatternName = uiState.params.patternType.displayName,
+                activeSubTypeName = uiState.params.subTypeName,
                 aspectRatio = uiState.params.aspectRatio,
+                showLauncherMockup = uiState.showLauncherMockup,
                 hapticStrength = uiState.settings.hapticStrength,
                 onTitleClick = { viewModel.showStyleSheet(true) },
                 onAspectRatioClick = {
@@ -313,6 +311,7 @@ fun MainScreen(
                     val nextIdx = (entries.indexOf(uiState.params.aspectRatio) + 1) % entries.size
                     viewModel.setAspectRatio(entries[nextIdx])
                 },
+                onToggleLauncherMockup = { viewModel.toggleLauncherMockup() },
                 onFullscreenClick = { viewModel.toggleFullscreen() },
                 onExportClick = { viewModel.showExportDialog(true) },
                 onSettingsClick = {
@@ -455,6 +454,7 @@ fun MainScreen(
                             palette = uiState.params.palette,
                             dockMode = uiState.settings.bottomDockMode,
                             isStudioMode = uiState.params.patternType == WallpaperPatternType.STUDIO,
+                            canUndoSeed = uiState.seedHistoryCount > 0,
                             onOpenStyleSheet = {
                                 if (uiState.settings.hapticStrength != HapticStrength.OFF) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -476,6 +476,12 @@ fun MainScreen(
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
                                 viewModel.onGenerateOrShuffleClicked()
+                            },
+                            onUndoSeed = {
+                                if (uiState.settings.hapticStrength != HapticStrength.OFF) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                viewModel.undoSeed()
                             },
                             onOpenPaletteSheet = {
                                 if (uiState.settings.hapticStrength != HapticStrength.OFF) {
@@ -575,6 +581,7 @@ fun MainScreen(
             onParamsChange = { updateFn -> viewModel.updateParams(transform = updateFn) },
             onPatternSelect = { pattern -> viewModel.setPatternType(pattern) },
             onAspectRatioChange = { aspect -> viewModel.setAspectRatio(aspect) },
+            onResetTuning = { viewModel.resetTuning() },
             onDismiss = { viewModel.showStyleSheet(false) }
         )
     }
@@ -706,26 +713,40 @@ fun MainScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilledTonalButton(
                         onClick = { viewModel.addColorStop(Color(0xFF80D8FF)) },
                         enabled = uiState.params.palette.colors.size < 8,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Stop", style = MaterialTheme.typography.labelSmall)
+                        Text("Add Stop", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+
+                    FilledTonalButton(
+                        onClick = { viewModel.reversePaletteOrder() },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("reverse_palette_button")
+                    ) {
+                        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Flip", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
 
                     FilledTonalButton(
                         onClick = { viewModel.removeColorStop(uiState.params.palette.colors.size - 1) },
                         enabled = uiState.params.palette.colors.size > 2,
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Remove Stop", style = MaterialTheme.typography.labelSmall)
+                        Text("Remove", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
 
@@ -1460,11 +1481,16 @@ fun getPatternIcon(pattern: WallpaperPatternType): ImageVector {
     return when (pattern) {
         WallpaperPatternType.MOUNTAINS -> Icons.Default.Landscape
         WallpaperPatternType.WAVES -> Icons.Default.Waves
+        WallpaperPatternType.SILK_MESH -> Icons.Default.BlurCircular
+        WallpaperPatternType.EXPRESSIVE_BLOOMS -> Icons.Default.FilterVintage
+        WallpaperPatternType.TONAL_MOSAIC -> Icons.Default.GridOn
         WallpaperPatternType.STACKED_PILLS -> Icons.Default.ViewWeek
         WallpaperPatternType.DOT_GRID -> Icons.Default.BlurCircular
         WallpaperPatternType.CONTOURS -> Icons.Default.Terrain
         WallpaperPatternType.BAUHAUS_SEMICIRCLE -> Icons.Default.FilterVintage
+        WallpaperPatternType.MODULAR_BAUHAUS -> Icons.Default.GridOn
         WallpaperPatternType.FLUTED_ARCHES -> Icons.Default.Architecture
+        WallpaperPatternType.POLAR_LABYRINTH -> Icons.Default.AutoAwesome
         WallpaperPatternType.LAVA_BLOB -> Icons.Default.AutoAwesome
         WallpaperPatternType.STUDIO -> Icons.Default.TouchApp
         WallpaperPatternType.GRIDS -> Icons.Default.GridOn

@@ -19,9 +19,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,21 +34,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.engine.AspectRatioPreset
 
 /**
- * Modernized floating pill Top App Bar container with surfaceContainerLow fill,
- * 28dp rounded corners, 2dp tonal elevation, and balanced action icons.
+ * Material 3 Expressive Floating Pill Top App Bar container with surfaceContainerLow fill,
+ * 28dp rounded corners, 2dp tonal elevation, live subtype readout, and balanced action icons.
  */
 @Composable
 fun WallpaperStudioTopBar(
     activePatternName: String,
+    activeSubTypeName: String = "",
     aspectRatio: AspectRatioPreset,
+    showLauncherMockup: Boolean = false,
     hapticStrength: HapticStrength,
     onTitleClick: () -> Unit,
     onAspectRatioClick: () -> Unit,
+    onToggleLauncherMockup: () -> Unit = {},
     onFullscreenClick: () -> Unit,
     onExportClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -66,29 +72,30 @@ fun WallpaperStudioTopBar(
         modifier = modifier
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .height(56.dp)
+            .height(58.dp)
             .clip(RoundedCornerShape(28.dp))
             .testTag("floating_pill_top_bar")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Title & Active Pattern
+            // Title & Active Pattern + SubType
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable {
                         if (hapticStrength != HapticStrength.OFF) {
                             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         }
                         onTitleClick()
                     }
-                    .padding(vertical = 4.dp, horizontal = 4.dp)
+                    .padding(vertical = 4.dp, horizontal = 6.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -102,14 +109,18 @@ fun WallpaperStudioTopBar(
                         text = "Wallpaper Studio",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.2.sp
+                            letterSpacing = 0.1.sp
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = activePatternName,
+                        text = if (activeSubTypeName.isNotBlank()) "$activePatternName · $activeSubTypeName" else activePatternName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -117,14 +128,14 @@ fun WallpaperStudioTopBar(
             // Balanced Action Icons
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 // Quick Aspect Ratio Chip
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(CircleShape)
                         .clickable {
                             if (hapticStrength != HapticStrength.OFF) {
                                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -134,7 +145,7 @@ fun WallpaperStudioTopBar(
                         .testTag("quick_aspect_ratio_chip")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -145,11 +156,41 @@ fun WallpaperStudioTopBar(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = aspectRatio.displayName.split(" ").firstOrNull() ?: "9:19.5",
+                            text = aspectRatio.displayName.split(" ").firstOrNull() ?: "9:20",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
                     }
+                }
+
+                // Launcher / Lockscreen Mockup Preview Toggle
+                IconButton(
+                    onClick = {
+                        if (hapticStrength != HapticStrength.OFF) {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleLauncherMockup()
+                    },
+                    colors = if (showLauncherMockup) {
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    } else {
+                        IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("toggle_launcher_mockup_button")
+                ) {
+                    Icon(
+                        Icons.Default.PhoneAndroid,
+                        contentDescription = "Toggle Home Screen Preview",
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
 
                 // Fullscreen Preview Toggle

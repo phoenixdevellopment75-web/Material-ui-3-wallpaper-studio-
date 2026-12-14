@@ -19,9 +19,9 @@ import kotlin.math.sin
  * Implements concentric circular labyrinth tracks, segmented geometric arcs,
  * rhythmic maze gaps, and tactile elevation shadows.
  */
-object PolarLabyrinthRenderer {
+object PolarLabyrinthRenderer : WallpaperRenderer {
 
-    fun render(bitmap: Bitmap, params: WallpaperParams) {
+    override fun render(bitmap: Bitmap, params: WallpaperParams) {
         val width = bitmap.width.toFloat()
         val height = bitmap.height.toFloat()
         val canvas = Canvas(bitmap)
@@ -56,13 +56,34 @@ object PolarLabyrinthRenderer {
         val ringThickness = (maxRadius / (ringCount * 2.2f)).coerceIn(12f, 75f)
         val ringGap = ringThickness * 0.45f
 
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.TRANSPARENT
+            setShadowLayer(24f, 0f, 10f, AndroidColor.argb(72, 0, 0, 0))
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            if (params.isWireframe) {
+                style = Paint.Style.STROKE
+                strokeWidth = (params.lineWidth * (width / 500f)).coerceAtLeast(2f)
+                strokeCap = Paint.Cap.ROUND
+            } else {
+                style = Paint.Style.FILL
+            }
+        }
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f
+            color = AndroidColor.argb(38, 255, 255, 255)
+        }
+        val reusablePath = Path()
+        val outerRect = RectF()
+        val innerRect = RectF()
+
         var currentRadius = ringThickness * 1.2f
 
         for (i in 0 until ringCount) {
             val color = colors[(i + 1) % colors.size]
             val ringOuterR = currentRadius + ringThickness
             val ringInnerR = currentRadius
-            val midR = (ringOuterR + ringInnerR) / 2f
 
             // Generate 2-4 segmented arcs per ring
             val segmentCount = (2 + (rng.nextFloat() * 3).toInt()).coerceIn(1, 4)
@@ -73,69 +94,26 @@ object PolarLabyrinthRenderer {
                 val startAngle = s * angleStep + (i * 22f) + (rng.nextFloat() * 10f) + params.rotationDegrees
                 val sweepAngle = (angleStep - gapAngle).coerceAtLeast(15f)
 
-                val arcPath = createArcSegmentPath(
-                    originX, originY,
-                    ringInnerR, ringOuterR,
-                    startAngle, sweepAngle
-                )
+                outerRect.set(originX - ringOuterR, originY - ringOuterR, originX + ringOuterR, originY + ringOuterR)
+                innerRect.set(originX - ringInnerR, originY - ringInnerR, originX + ringInnerR, originY + ringInnerR)
+                reusablePath.reset()
+                reusablePath.arcTo(outerRect, startAngle, sweepAngle)
+                reusablePath.arcTo(innerRect, startAngle + sweepAngle, -sweepAngle)
+                reusablePath.close()
 
-                // Tactile shadow
                 if (!params.isWireframe) {
-                    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        this.color = AndroidColor.TRANSPARENT
-                        setShadowLayer(
-                            26f,
-                            0f,
-                            12f,
-                            AndroidColor.argb(80, 0, 0, 0)
-                        )
-                    }
-                    canvas.drawPath(arcPath, shadowPaint)
+                    canvas.drawPath(reusablePath, shadowPaint)
                 }
 
-                // Arc Fill / Stroke
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    this.color = color
-                    if (params.isWireframe) {
-                        style = Paint.Style.STROKE
-                        strokeWidth = (params.lineWidth * (width / 500f)).coerceAtLeast(2f)
-                        strokeCap = Paint.Cap.ROUND
-                    } else {
-                        style = Paint.Style.FILL
-                    }
-                }
-                canvas.drawPath(arcPath, paint)
+                fillPaint.color = color
+                canvas.drawPath(reusablePath, fillPaint)
 
-                // Highlight border
                 if (!params.isWireframe) {
-                    val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = 1.2f
-                        this.color = AndroidColor.argb(35, 255, 255, 255)
-                    }
-                    canvas.drawPath(arcPath, rimPaint)
+                    canvas.drawPath(reusablePath, rimPaint)
                 }
             }
 
             currentRadius += ringThickness + ringGap
         }
-    }
-
-    private fun createArcSegmentPath(
-        cx: Float,
-        cy: Float,
-        innerR: Float,
-        outerR: Float,
-        startDeg: Float,
-        sweepDeg: Float
-    ): Path {
-        val path = Path()
-        val outerRect = RectF(cx - outerR, cy - outerR, cx + outerR, cy + outerR)
-        val innerRect = RectF(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
-
-        path.arcTo(outerRect, startDeg, sweepDeg)
-        path.arcTo(innerRect, startDeg + sweepDeg, -sweepDeg)
-        path.close()
-        return path
     }
 }

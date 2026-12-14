@@ -206,10 +206,26 @@ class StudioDesignRepository(private val context: Context) {
         fun serializeParamsToJson(params: WallpaperParams): String {
             val root = JSONObject()
             root.put("patternType", params.patternType.name)
+            root.put("subTypeIndex", params.subTypeIndex)
+            root.put("seed", params.seed)
+            root.put("paletteId", params.palette.id)
             root.put("paletteName", params.palette.name)
+            root.put("paletteGradientType", params.palette.gradientType.name)
+            root.put("paletteIsDark", params.palette.isDarkBackground)
+            val palColorsArr = JSONArray()
+            params.palette.colors.forEach { palColorsArr.put(it.value.toLong()) }
+            root.put("paletteColors", palColorsArr)
             root.put("scale", params.scale.toDouble())
+            root.put("complexity", params.complexity.toDouble())
+            root.put("distortion", params.distortion.toDouble())
+            root.put("lineWidth", params.lineWidth.toDouble())
+            root.put("colorCycleFreq", params.colorCycleFreq.toDouble())
             root.put("rotationDegrees", params.rotationDegrees.toDouble())
+            root.put("isWireframe", params.isWireframe)
+            root.put("contrast", params.contrast.toDouble())
+            root.put("brightness", params.brightness.toDouble())
             root.put("filmGrain", params.filmGrain.toDouble())
+            root.put("aspectRatio", params.aspectRatio.name)
 
             // Background Config
             val bgObj = JSONObject().apply {
@@ -313,13 +329,44 @@ class StudioDesignRepository(private val context: Context) {
                 val root = JSONObject(json)
                 val patternTypeName = root.optString("patternType", WallpaperPatternType.STUDIO.name)
                 val patternType = runCatching { WallpaperPatternType.valueOf(patternTypeName) }.getOrDefault(WallpaperPatternType.STUDIO)
+                val subTypeIndex = root.optInt("subTypeIndex", 0)
+                val seed = root.optLong("seed", 133742L)
+                val palId = root.optString("paletteId", "")
                 val palName = root.optString("paletteName", "")
-                val matchedPalette = com.example.palette.PaletteEngine.allPresets.find { it.name.equals(palName, ignoreCase = true) }
-                    ?: com.example.palette.PaletteEngine.PRESET_ALPINE_MIST
+                val palColorsArr = root.optJSONArray("paletteColors")
+                val matchedPalette = if (palColorsArr != null && palColorsArr.length() >= 2) {
+                    val cols = (0 until palColorsArr.length()).map {
+                        androidx.compose.ui.graphics.Color(palColorsArr.getLong(it).toULong())
+                    }
+                    val gradType = runCatching {
+                        com.example.palette.GradientType.valueOf(root.optString("paletteGradientType", "LINEAR"))
+                    }.getOrDefault(com.example.palette.GradientType.LINEAR)
+                    val isDark = root.optBoolean("paletteIsDark", true)
+                    com.example.palette.ColorPalette(
+                        id = palId.ifBlank { "restored_${System.currentTimeMillis()}" },
+                        name = palName.ifBlank { "Custom Palette" },
+                        colors = cols,
+                        gradientType = gradType,
+                        isDarkBackground = isDark
+                    )
+                } else {
+                    com.example.palette.PaletteEngine.allPresets.find { it.name.equals(palName, ignoreCase = true) }
+                        ?: com.example.palette.PaletteEngine.PRESET_ALPINE_MIST
+                }
 
                 val scale = root.optDouble("scale", 1.0).toFloat()
+                val complexity = root.optDouble("complexity", 1.0).toFloat()
+                val distortion = root.optDouble("distortion", 0.5).toFloat()
+                val lineWidth = root.optDouble("lineWidth", 2.0).toFloat()
+                val colorCycleFreq = root.optDouble("colorCycleFreq", 1.0).toFloat()
                 val rot = root.optDouble("rotationDegrees", 0.0).toFloat()
+                val isWireframe = root.optBoolean("isWireframe", false)
+                val contrast = root.optDouble("contrast", 1.0).toFloat()
+                val brightness = root.optDouble("brightness", 0.0).toFloat()
                 val filmGrain = root.optDouble("filmGrain", 0.0).toFloat()
+                val aspectRatio = runCatching {
+                    AspectRatioPreset.valueOf(root.optString("aspectRatio", AspectRatioPreset.PHONE_TALL.name))
+                }.getOrDefault(AspectRatioPreset.PHONE_TALL)
 
                 // Background Config
                 val bgObj = root.optJSONObject("backgroundConfig")
@@ -445,9 +492,19 @@ class StudioDesignRepository(private val context: Context) {
 
                 WallpaperParams(
                     patternType = patternType,
+                    subTypeIndex = subTypeIndex.coerceIn(0, (patternType.subTypes.size - 1).coerceAtLeast(0)),
+                    seed = seed,
                     palette = matchedPalette,
                     scale = scale,
+                    complexity = complexity,
+                    distortion = distortion,
+                    lineWidth = lineWidth,
+                    colorCycleFreq = colorCycleFreq,
                     rotationDegrees = rot,
+                    isWireframe = isWireframe,
+                    contrast = contrast,
+                    brightness = brightness,
+                    aspectRatio = aspectRatio,
                     filmGrain = filmGrain,
                     backgroundConfig = bgConfig,
                     customShapes = shapes,

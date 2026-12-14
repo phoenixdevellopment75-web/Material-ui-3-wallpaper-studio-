@@ -12,11 +12,11 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.example.engine.ProceduralRenderer
 import com.example.engine.WallpaperParams
+import com.example.ui.ExportImageFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.io.OutputStream
 
 enum class WallpaperTarget(val label: String) {
     HOME_SCREEN("Home Screen"),
@@ -33,6 +33,25 @@ sealed class ExportResult {
 
 object WallpaperExporter {
 
+    private suspend fun renderExportBitmap(
+        params: WallpaperParams,
+        targetWidth: Int,
+        targetHeight: Int,
+        supersample: Boolean
+    ): Bitmap {
+        if (!supersample) {
+            return ProceduralRenderer.renderToBitmap(targetWidth, targetHeight, params)
+        }
+        val ssW = (targetWidth * 2).coerceAtMost(4320)
+        val ssH = (targetHeight * 2).coerceAtMost(7680)
+        val hiRes = ProceduralRenderer.renderToBitmap(ssW, ssH, params)
+        val downscaled = Bitmap.createScaledBitmap(hiRes, targetWidth, targetHeight, true)
+        if (downscaled !== hiRes && !hiRes.isRecycled) {
+            hiRes.recycle()
+        }
+        return downscaled
+    }
+
     /**
      * Renders offscreen at high resolution and saves to device gallery using MediaStore API.
      */
@@ -40,15 +59,18 @@ object WallpaperExporter {
         context: Context,
         params: WallpaperParams,
         targetWidth: Int = params.aspectRatio.defaultExportWidth,
-        targetHeight: Int = params.aspectRatio.defaultExportHeight
+        targetHeight: Int = params.aspectRatio.defaultExportHeight,
+        format: ExportImageFormat = ExportImageFormat.PNG,
+        supersample: Boolean = false
     ): ExportResult = withContext(Dispatchers.IO) {
         try {
-            val bitmap = ProceduralRenderer.renderToBitmap(targetWidth, targetHeight, params)
-            val filename = "Wallpaper_${params.patternType.name.lowercase()}_${System.currentTimeMillis()}.png"
+            val bitmap = renderExportBitmap(params, targetWidth, targetHeight, supersample)
+            val ext = format.extension
+            val filename = "Wallpaper_${params.patternType.name.lowercase()}_${System.currentTimeMillis()}.$ext"
 
             val contentValues = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.MIME_TYPE, format.mimeType)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Wallpapers")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
@@ -59,8 +81,18 @@ object WallpaperExporter {
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
                 ?: return@withContext ExportResult.Error("Failed to initialize MediaStore image URI")
 
+            val compressFormat = when (format) {
+                ExportImageFormat.PNG -> Bitmap.CompressFormat.PNG
+                ExportImageFormat.WEBP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Bitmap.CompressFormat.WEBP_LOSSLESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    Bitmap.CompressFormat.WEBP
+                }
+            }
+
             resolver.openOutputStream(uri)?.use { stream ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                bitmap.compress(compressFormat, 100, stream)
             } ?: return@withContext ExportResult.Error("Failed to write bitmap to storage stream")
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -84,11 +116,12 @@ object WallpaperExporter {
         params: WallpaperParams,
         target: WallpaperTarget,
         targetWidth: Int = params.aspectRatio.defaultExportWidth,
-        targetHeight: Int = params.aspectRatio.defaultExportHeight
+        targetHeight: Int = params.aspectRatio.defaultExportHeight,
+        supersample: Boolean = false
     ): ExportResult = withContext(Dispatchers.IO) {
         try {
             val wallpaperManager = WallpaperManager.getInstance(context)
-            val bitmap = ProceduralRenderer.renderToBitmap(targetWidth, targetHeight, params)
+            val bitmap = renderExportBitmap(params, targetWidth, targetHeight, supersample)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 val whichFlag = when (target) {

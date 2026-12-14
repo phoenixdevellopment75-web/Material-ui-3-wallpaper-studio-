@@ -75,19 +75,28 @@ object MountainRenderer : WallpaperRenderer {
             canvas.drawCircle(sunX, sunY, sunRadius, sunRimPaint)
         }
 
-        // 3. Continuous 6-Layer Mountain Ridges (Back to Front)
-        val totalLayers = 6
-        val baseYSteps = floatArrayOf(0.38f, 0.48f, 0.58f, 0.68f, 0.78f, 0.88f)
+        // 3. Continuous Mountain Ridges (Back to Front), scaled by complexity
+        val totalLayers = (4 + (params.complexity * 2f).toInt()).coerceIn(4, 8)
+        val firstY = 0.36f
+        val lastY = 0.88f
+
+        val mountainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0xCCFFFFFF.toInt()
+        }
 
         for (layer in 0 until totalLayers) {
-            val depthFraction = layer.toFloat() / (totalLayers - 1) // 0.0 (furthest back) .. 1.0 (foreground)
+            val depthFraction = layer.toFloat() / (totalLayers - 1).coerceAtLeast(1)
 
-            // Monotonic lightness: Layer 0 is light misty horizon, Layer 5 is deep rich obsidian/pine
+            // Monotonic lightness: Layer 0 is light misty horizon, foreground is deep rich tone
             val paletteT = (0.88f - depthFraction * 0.78f).coerceIn(0.06f, 0.94f)
             val layerSolidColor = palette.getColorAt(paletteT).toArgb()
             val layerBaseColor = palette.getColorAt((paletteT - 0.08f).coerceAtLeast(0.04f)).toArgb()
 
-            val baseY = height * baseYSteps[layer]
+            val baseY = height * (firstY + depthFraction * (lastY - firstY))
             val layerPath = buildSmoothRidgePath(
                 width = width,
                 height = height,
@@ -96,26 +105,17 @@ object MountainRenderer : WallpaperRenderer {
                 params = params
             )
 
-            // Fill mountain path with vertical gradient to give depth without horizontal seams
-            val mountainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                shader = LinearGradient(
-                    0f, baseY - height * 0.15f,
-                    0f, height,
-                    layerSolidColor,
-                    layerBaseColor,
-                    Shader.TileMode.CLAMP
-                )
-            }
+            mountainPaint.shader = LinearGradient(
+                0f, baseY - height * 0.15f,
+                0f, height,
+                layerSolidColor,
+                layerBaseColor,
+                Shader.TileMode.CLAMP
+            )
             canvas.drawPath(layerPath, mountainPaint)
 
-            // Optional wireframe outline or tactile ridge stroke
             if (params.isWireframe) {
-                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = params.lineWidth * (1.2f - depthFraction * 0.3f)
-                    color = 0xCCFFFFFF.toInt()
-                }
+                strokePaint.strokeWidth = params.lineWidth * (1.2f - depthFraction * 0.3f)
                 canvas.drawPath(layerPath, strokePaint)
             }
         }

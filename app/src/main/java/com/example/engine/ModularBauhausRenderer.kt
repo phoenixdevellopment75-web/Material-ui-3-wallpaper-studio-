@@ -73,15 +73,20 @@ object ModularBauhausRenderer : WallpaperRenderer {
             }
         }
 
-        // 2. Strict 4 x 7 grid subdivision covering the entire screen
-        val cols = 4
-        val rows = 7
+        // 2. Grid subdivision scaled gently by complexity (default 1.0 -> 4x7)
+        val cols = (2 + (params.complexity * 2f).toInt()).coerceIn(3, 6)
+        val rows = (4 + (params.complexity * 3f).toInt()).coerceIn(5, 10)
         val cellW = width / cols
         val cellH = height / rows
 
         // Uniform 3dp margin inside each grid cell
         val density = width / 380f
         val marginPx = (3.0f * density).coerceIn(3.0f, 6.0f)
+
+        val path = Path()
+        val arcRect = RectF()
+        val rectTL = RectF()
+        val rectBR = RectF()
 
         // 3. Render disciplined geometric primitives centered in each cell
         for (r in 0 until rows) {
@@ -100,14 +105,14 @@ object ModularBauhausRenderer : WallpaperRenderer {
                 val rng = MathUtils.FastRandom(cellSeed)
                 val primitiveType = rng.nextInt(4)
 
-                val path = Path()
+                path.reset()
 
                 when (primitiveType) {
                     0 -> {
                         // 1. Top-half semicircle (curved dome up, flat bottom), centered at cy
                         val radius = minOf(w / 2f, h / 2f)
                         val baselineY = cy + radius * 0.5f
-                        val arcRect = RectF(cx - radius, baselineY - radius * 2f, cx + radius, baselineY)
+                        arcRect.set(cx - radius, baselineY - radius * 2f, cx + radius, baselineY)
                         path.moveTo(cx - radius, baselineY)
                         path.arcTo(arcRect, 180f, 180f, false)
                         path.lineTo(cx - radius, baselineY)
@@ -117,7 +122,7 @@ object ModularBauhausRenderer : WallpaperRenderer {
                         // 2. Bottom-half semicircle (flat top, curved dome down), centered at cy
                         val radius = minOf(w / 2f, h / 2f)
                         val baselineY = cy - radius * 0.5f
-                        val arcRect = RectF(cx - radius, baselineY, cx + radius, baselineY + radius * 2f)
+                        arcRect.set(cx - radius, baselineY, cx + radius, baselineY + radius * 2f)
                         path.moveTo(cx + radius, baselineY)
                         path.arcTo(arcRect, 0f, 180f, false)
                         path.lineTo(cx + radius, baselineY)
@@ -129,32 +134,28 @@ object ModularBauhausRenderer : WallpaperRenderer {
                         val radius = minOf(w, h) * 0.95f
                         when (corner) {
                             0 -> {
-                                // Top-Left
-                                val arcRect = RectF(cellLeft - radius, cellTop - radius, cellLeft + radius, cellTop + radius)
+                                arcRect.set(cellLeft - radius, cellTop - radius, cellLeft + radius, cellTop + radius)
                                 path.moveTo(cellLeft, cellTop)
                                 path.lineTo(cellLeft + radius, cellTop)
                                 path.arcTo(arcRect, 0f, 90f, false)
                                 path.close()
                             }
                             1 -> {
-                                // Top-Right
-                                val arcRect = RectF(cellRight - radius, cellTop - radius, cellRight + radius, cellTop + radius)
+                                arcRect.set(cellRight - radius, cellTop - radius, cellRight + radius, cellTop + radius)
                                 path.moveTo(cellRight, cellTop)
                                 path.lineTo(cellRight, cellTop + radius)
                                 path.arcTo(arcRect, 90f, 90f, false)
                                 path.close()
                             }
                             2 -> {
-                                // Bottom-Right
-                                val arcRect = RectF(cellRight - radius, cellBottom - radius, cellRight + radius, cellBottom + radius)
+                                arcRect.set(cellRight - radius, cellBottom - radius, cellRight + radius, cellBottom + radius)
                                 path.moveTo(cellRight, cellBottom)
                                 path.lineTo(cellRight - radius, cellBottom)
                                 path.arcTo(arcRect, 180f, 90f, false)
                                 path.close()
                             }
                             else -> {
-                                // Bottom-Left
-                                val arcRect = RectF(cellLeft - radius, cellBottom - radius, cellLeft + radius, cellBottom + radius)
+                                arcRect.set(cellLeft - radius, cellBottom - radius, cellLeft + radius, cellBottom + radius)
                                 path.moveTo(cellLeft, cellBottom)
                                 path.lineTo(cellLeft, cellBottom - radius)
                                 path.arcTo(arcRect, 270f, 90f, false)
@@ -170,13 +171,13 @@ object ModularBauhausRenderer : WallpaperRenderer {
                             path.addCircle(cx, cy, radius, Path.Direction.CW)
                         } else {
                             val fanRadius = minOf(w, h) * 0.70f
-                            val rectTL = RectF(cellLeft - fanRadius, cellTop - fanRadius, cellLeft + fanRadius, cellTop + fanRadius)
+                            rectTL.set(cellLeft - fanRadius, cellTop - fanRadius, cellLeft + fanRadius, cellTop + fanRadius)
                             path.moveTo(cellLeft, cellTop)
                             path.lineTo(cellLeft + fanRadius, cellTop)
                             path.arcTo(rectTL, 0f, 90f, false)
                             path.close()
 
-                            val rectBR = RectF(cellRight - fanRadius, cellBottom - fanRadius, cellRight + fanRadius, cellBottom + fanRadius)
+                            rectBR.set(cellRight - fanRadius, cellBottom - fanRadius, cellRight + fanRadius, cellBottom + fanRadius)
                             path.moveTo(cellRight, cellBottom)
                             path.lineTo(cellRight - fanRadius, cellBottom)
                             path.arcTo(rectBR, 180f, 90f, false)
@@ -185,7 +186,12 @@ object ModularBauhausRenderer : WallpaperRenderer {
                     }
                 }
 
+                canvas.save()
+                if (params.rotationDegrees != 0f) {
+                    canvas.rotate(params.rotationDegrees, cx, cy)
+                }
                 canvas.drawPath(path, shapePaint)
+                canvas.restore()
             }
         }
     }

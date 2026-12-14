@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -131,14 +133,22 @@ fun ExpressiveStudioDock(
                     if (dockMode == BottomDockMode.ATTACHED_BAR) {
                         Modifier
                             .navigationBarsPadding()
-                            .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 12.dp)
+                            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 12.dp)
                     } else {
-                        Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                        Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                     }
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Scrollable Studio Tool Strip prevents overflow/squishing on narrow 360dp viewports
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             // 1. Style: Asymmetric Pill
             Surface(
                 shape = RoundedCornerShape(topStart = 20.dp, bottomEnd = 20.dp, topEnd = 8.dp, bottomStart = 8.dp),
@@ -215,33 +225,6 @@ fun ExpressiveStudioDock(
                         contentDescription = "Picture inside Shape",
                         tint = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            // 5. Center Auto-Arrange / Re-roll (Primary Action)
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(48.dp)
-                    .scale(centerButtonScale.value)
-                    .clip(CircleShape)
-                    .clickable {
-                        scope.launch {
-                            centerButtonScale.animateTo(0.88f, animationSpec = motionPhysics.floatSpring)
-                            onGenerateLayout()
-                            centerButtonScale.animateTo(1f, animationSpec = motionPhysics.floatSpring)
-                        }
-                    }
-                    .testTag("dock_arrange_button")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Casino,
-                        contentDescription = "Auto Arrange Layout",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -357,6 +340,35 @@ fun ExpressiveStudioDock(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                }
+            }
+            }
+
+            // Pinned Primary Action: Auto-Arrange / Re-roll
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .size(48.dp)
+                    .scale(centerButtonScale.value)
+                    .clip(CircleShape)
+                    .clickable {
+                        scope.launch {
+                            centerButtonScale.animateTo(0.88f, animationSpec = motionPhysics.floatSpring)
+                            onGenerateLayout()
+                            centerButtonScale.animateTo(1f, animationSpec = motionPhysics.floatSpring)
+                        }
+                    }
+                    .testTag("dock_arrange_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Casino,
+                        contentDescription = "Auto Arrange Layout",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }

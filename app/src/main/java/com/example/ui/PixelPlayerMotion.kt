@@ -260,11 +260,11 @@ fun WavyChangelogBottomSheet(
                 modifier = Modifier.padding(bottom = 8.dp)
             ) {
                 Text(
-                    text = "RELEASE 2.6.0 MILESTONE",
+                    text = "RELEASE 2.7.0 · MATERIAL 3 EXPRESSIVE",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    letterSpacing = 1.2.sp,
+                    letterSpacing = 1.0.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
@@ -278,7 +278,7 @@ fun WavyChangelogBottomSheet(
             )
 
             Text(
-                text = "Architectural overhaul, mathematical generative corrections, and tactile PixelPlayer motion.",
+                text = "Google Material 3 Expressive UI, 5 newly added & unlocked procedural engines, and zero-lag rendering.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 20.dp),
@@ -287,33 +287,33 @@ fun WavyChangelogBottomSheet(
 
             // Feature Highlights
             ChangelogHighlightItem(
-                icon = Icons.Default.GridOn,
-                title = "Mondrian Grids Architecture",
-                description = "Disciplined 2D BSP partitioning canvas into 6-12 non-overlapping architectural rectangles with dark track dividers."
-            )
-
-            ChangelogHighlightItem(
-                icon = Icons.Default.Layers,
-                title = "Mountain Paper Ridges",
-                description = "4-6 gentle sine-harmonic horizontal wave horizons across lower 60% with atmospheric tonal depth."
+                icon = Icons.Default.AutoAwesome,
+                title = "Material 3 Expressive Engine & UI",
+                description = "Upgraded to Material 3 1.5.0 with MotionScheme.expressive(), shape-morphing controls, and LoadingIndicator."
             )
 
             ChangelogHighlightItem(
                 icon = Icons.Default.Style,
-                title = "Geometric Planar Slices",
-                description = "3-5 overlapping diagonal cuts (15°-45°) with 16dp filleted vertices and 4dp cast elevation drop shadows."
+                title = "5 New Procedural Wallpapers",
+                description = "Added M3 Blooms, Silk Mesh, and Tonal Mosaic alongside newly unlocked Polar Orbit and Bauhaus Tiles."
             )
 
             ChangelogHighlightItem(
-                icon = Icons.Default.AutoAwesome,
-                title = "Zero Lobe Clover Normalization",
-                description = "Expanded 10% bounds margin clearance strictly eliminating bottom lobe truncation on 4-leaf clover."
+                icon = Icons.Default.GridOn,
+                title = "Visual Style Gallery & Live Preview",
+                description = "Browse engines with live thumbnails and categories, preview your Pixel home screen overlay, and undo seed shuffles."
+            )
+
+            ChangelogHighlightItem(
+                icon = Icons.Default.Layers,
+                title = "Studio Canvas & Export Fixes",
+                description = "Instant generation without artificial delays, unified layer z-ordering, background gradient rendering, and WEBP/2x supersampling."
             )
 
             ChangelogHighlightItem(
                 icon = Icons.Default.Palette,
-                title = "Saved Styles Gallery Sheet",
-                description = "Dedicated 2-column preset gallery with 16:9 previews, quick apply, delete, and DataStore persistence."
+                title = "Editorial Material You Palettes",
+                description = "Added Pixel Botanical, Kyoto Matcha, Terracotta Studio, Espresso Velvet, Apricot Clay, and Glacier Glass."
             )
 
             Spacer(modifier = Modifier.height(20.dp))

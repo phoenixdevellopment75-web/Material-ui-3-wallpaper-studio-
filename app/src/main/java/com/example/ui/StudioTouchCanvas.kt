@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import com.example.engine.BackgroundMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -137,11 +139,13 @@ fun StudioTouchCanvas(
     val handleTouchRadiusPx = with(density) { 28.dp.toPx() }
 
     val palette = params.palette
-    val bgColors = if (palette.colors.size >= 2) {
-        listOf(palette.colors[0], palette.colors[1])
-    } else {
-        listOf(Color(0xFF1C1B1F), Color(0xFF2B2930))
-    }
+    val primaryBg = params.backgroundConfig.solidColorHex?.let { Color(it.toInt()) }
+        ?: palette.colors.firstOrNull()
+        ?: Color(0xFF1C1B1F)
+    val secondaryBg = params.backgroundConfig.gradientColorHexes.getOrNull(1)?.let { Color(it.toInt()) }
+        ?: palette.colors.getOrNull(1)
+        ?: primaryBg
+    val bgColors = listOf(primaryBg, secondaryBg)
 
     val selectedShape = params.customShapes.find { it.id == selectedShapeId }
     val selectedText = params.customTexts.find { it.id == selectedTextId }
@@ -177,7 +181,25 @@ fun StudioTouchCanvas(
                         )
                         .shadow(16.dp, RoundedCornerShape(28.dp))
                 )
-                .background(Brush.verticalGradient(bgColors))
+                .let { mod ->
+                    when (params.backgroundConfig.mode) {
+                        BackgroundMode.SOLID_COLOR -> mod.background(primaryBg)
+                        BackgroundMode.RADIAL_GRADIENT -> mod.background(Brush.radialGradient(bgColors))
+                        BackgroundMode.LINEAR_GRADIENT -> {
+                            val rad = Math.toRadians(params.backgroundConfig.angleDegrees.toDouble())
+                            val cosA = cos(rad).toFloat()
+                            val sinA = sin(rad).toFloat()
+                            mod.background(
+                                Brush.linearGradient(
+                                    colors = bgColors,
+                                    start = Offset(500f - 500f * cosA, 500f - 500f * sinA),
+                                    end = Offset(500f + 500f * cosA, 500f + 500f * sinA)
+                                )
+                            )
+                        }
+                        BackgroundMode.PALETTE_AUTO -> mod.background(Brush.verticalGradient(bgColors))
+                    }
+                }
                 // Two-finger multi-touch transform (Pinch-to-scale & rotate directly on canvas)
                 .pointerInput(selectedShapeId, selectedTextId, selectedImageId, selectedItemIds, params.scale) {
                     detectTransformGestures { _, _, zoom, rotation ->
@@ -645,7 +667,7 @@ fun StudioTouchCanvas(
                             val h = effectiveNormH * scaleFactor
 
                             val shapeColor = if (shape.customColorHex != null) {
-                                Color(shape.customColorHex.toULong())
+                                Color(shape.customColorHex.toInt())
                             } else {
                                 colors[shape.colorIndex % colors.size]
                             }
@@ -660,7 +682,7 @@ fun StudioTouchCanvas(
                                     w = w,
                                     h = h,
                                     rotationDeg = effectiveRot,
-                                    color = shapeColor.hashCode(),
+                                    color = shapeColor.toArgb(),
                                     opacity = shape.opacity,
                                     isWireframe = shape.isWireframe || params.isWireframe,
                                     strokeWidth = shape.strokeWidth * (size.width / 500f),
@@ -705,7 +727,7 @@ fun StudioTouchCanvas(
                             val textColor = if (textLayer.customColorHex != null) {
                                 textLayer.customColorHex.toInt()
                             } else {
-                                colors[textLayer.colorIndex % colors.size].hashCode()
+                                colors[textLayer.colorIndex % colors.size].toArgb()
                             }
 
                             val runtimeTextLayer = textLayer.copy(scaleX = effectiveScaleX, scaleY = effectiveScaleY)

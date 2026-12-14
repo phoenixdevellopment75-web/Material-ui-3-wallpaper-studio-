@@ -64,17 +64,49 @@ object ProceduralM3Assembler {
         val canvas = Canvas(bitmap)
 
         val palette = params.palette
-        val bgArgb = palette.colors.firstOrNull()?.toArgb() ?: 0xFF1C1B1F.toInt()
-        val bgSecond = palette.colors.getOrNull(1)?.toArgb() ?: bgArgb
+        val bgArgb = params.backgroundConfig.solidColorHex?.toInt()
+            ?: palette.colors.firstOrNull()?.toArgb()
+            ?: 0xFF1C1B1F.toInt()
+        val bgSecond = params.backgroundConfig.gradientColorHexes.getOrNull(1)?.toInt()
+            ?: palette.colors.getOrNull(1)?.toArgb()
+            ?: bgArgb
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, 0f, height,
-                bgArgb, bgSecond,
-                Shader.TileMode.CLAMP
-            )
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (params.backgroundConfig.mode) {
+            BackgroundMode.SOLID_COLOR -> {
+                bgPaint.color = bgArgb
+                canvas.drawRect(0f, 0f, width, height, bgPaint)
+            }
+            BackgroundMode.RADIAL_GRADIENT -> {
+                bgPaint.shader = android.graphics.RadialGradient(
+                    width / 2f, height / 2f,
+                    maxOf(width, height) * 0.72f,
+                    bgArgb, bgSecond,
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, width, height, bgPaint)
+            }
+            BackgroundMode.LINEAR_GRADIENT -> {
+                val rad = Math.toRadians(params.backgroundConfig.angleDegrees.toDouble())
+                val dx = cos(rad).toFloat() * (width / 2f)
+                val dy = sin(rad).toFloat() * (height / 2f)
+                bgPaint.shader = LinearGradient(
+                    width / 2f - dx, height / 2f - dy,
+                    width / 2f + dx, height / 2f + dy,
+                    bgArgb, bgSecond,
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, width, height, bgPaint)
+            }
+            BackgroundMode.PALETTE_AUTO -> {
+                bgPaint.shader = LinearGradient(
+                    0f, 0f, 0f, height,
+                    bgArgb, bgSecond,
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, width, height, bgPaint)
+            }
         }
-        canvas.drawRect(0f, 0f, width, height, bgPaint)
 
         val colors = palette.colors.map { it.toArgb() }
         // Base reference dimension for 1:1 scaling

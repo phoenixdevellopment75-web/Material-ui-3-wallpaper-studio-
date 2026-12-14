@@ -125,77 +125,132 @@ data class CustomCanvasShape(
 }
 
 /**
+ * High-level style categories for browsing procedural generators in the Style Picker.
+ */
+enum class PatternCategory(val displayName: String) {
+    ALL("All"),
+    TERRAIN_ORGANIC("Organic & Terrain"),
+    GEOMETRIC("Geometric"),
+    ARCHITECTURAL("Architectural"),
+    STUDIO("Studio")
+}
+
+/**
  * Curated Procedural Pattern Families with clean, direct naming.
  */
 enum class WallpaperPatternType(
     val displayName: String,
     val description: String,
-    val subTypes: List<String>
+    val subTypes: List<String>,
+    val category: PatternCategory = PatternCategory.GEOMETRIC
 ) {
     MOUNTAINS(
         displayName = "Mountains",
         description = "Atmospheric multi-layer mountain silhouettes with misty depth haze and pine tree ridges",
-        subTypes = listOf("Alpine Mist", "Nordic Pine", "Smoky Ridge", "Terracotta Canyon", "Solitude")
+        subTypes = listOf("Alpine Mist", "Nordic Pine", "Smoky Ridge", "Terracotta Canyon", "Solitude"),
+        category = PatternCategory.TERRAIN_ORGANIC
     ),
     WAVES(
         displayName = "Waves",
         description = "Flowing vertical S-curve gradient bands calculated via continuous cubic Bézier splines",
-        subTypes = listOf("S-Bands", "Dune Drift", "Cascade", "Duo Stream", "Celadon Flow")
+        subTypes = listOf("S-Bands", "Dune Drift", "Cascade", "Duo Stream", "Celadon Flow"),
+        category = PatternCategory.TERRAIN_ORGANIC
+    ),
+    SILK_MESH(
+        displayName = "Silk Mesh",
+        description = "Velvety multi-lobe Material You radial mesh and folded silk light gradients",
+        subTypes = listOf("Velvet Fold", "Prism Aura", "Dusk Silk", "Botanical Mist", "Solar Bloom"),
+        category = PatternCategory.TERRAIN_ORGANIC
+    ),
+    EXPRESSIVE_BLOOMS(
+        displayName = "M3 Blooms",
+        description = "Material 3 Expressive clovers, cookies, arches, and sunny tokens in golden-ratio rhythm",
+        subTypes = listOf("Botanical Poster", "Clover Duo", "Sunny Orbit", "Gem & Arch", "Minimal Bloom"),
+        category = PatternCategory.GEOMETRIC
+    ),
+    TONAL_MOSAIC(
+        displayName = "Mosaic",
+        description = "Playful grid of Material 3 Expressive tokens with smooth diagonal tonal luminance sweep",
+        subTypes = listOf("Diagonal Sweep", "Checker Tokens", "Clover Grid", "Pill Rhythm", "Micro Matrix"),
+        category = PatternCategory.GEOMETRIC
     ),
     STACKED_PILLS(
         displayName = "Pills",
         description = "Centered vertical stack of horizontal stadium pills with tonal ramp",
-        subTypes = listOf("Warm Ochre Stack", "Sunset Horizon", "Nordic Pine Stack", "Crimson Plum", "Minimal Rungs")
+        subTypes = listOf("Warm Ochre Stack", "Sunset Horizon", "Nordic Pine Stack", "Crimson Plum", "Minimal Rungs"),
+        category = PatternCategory.GEOMETRIC
     ),
     DOT_GRID(
         displayName = "Dot Grid",
-        description = "Minimalist 4x7 matrix of circular tokens with vertical tonal lightness ramp",
-        subTypes = listOf("Sage Matrix", "Cobalt Matrix", "Terracotta Matrix", "Nordic Grid", "Mono Matrix")
+        description = "Minimalist matrix of circular tokens with vertical tonal lightness ramp",
+        subTypes = listOf("Sage Matrix", "Cobalt Matrix", "Terracotta Matrix", "Nordic Grid", "Mono Matrix"),
+        category = PatternCategory.GEOMETRIC
     ),
     CONTOURS(
         displayName = "Contours",
         description = "Continuous edge-to-edge scalar contour lines over soft organic paper textures",
-        subTypes = listOf("Alpine Iso", "Ridge Lines", "Oceanic Trench", "Basin", "Continuous Iso")
+        subTypes = listOf("Alpine Iso", "Ridge Lines", "Oceanic Trench", "Basin", "Continuous Iso"),
+        category = PatternCategory.TERRAIN_ORGANIC
     ),
     BAUHAUS_SEMICIRCLE(
         displayName = "Blocks",
         description = "Alternating bands, clean architectural semi-circles, and stark high-contrast geometry",
-        subTypes = listOf("Bauhaus Primary", "Constructivist Arch", "Geometric Vault", "Minimal Half-Moon", "Studio Bauhaus")
+        subTypes = listOf("Bauhaus Primary", "Constructivist Arch", "Geometric Vault", "Minimal Half-Moon", "Studio Bauhaus"),
+        category = PatternCategory.ARCHITECTURAL
+    ),
+    MODULAR_BAUHAUS(
+        displayName = "Tiles",
+        description = "Mid-century 4x7 modular tile matrix with clean semicircles, corner fans, and matte paper tones",
+        subTypes = listOf("Sage Chalk", "Spruce Chalk", "Terracotta Cream", "Slate Bauhaus", "Palette Sync"),
+        category = PatternCategory.ARCHITECTURAL
     ),
     FLUTED_ARCHES(
         displayName = "Arches",
         description = "Romanesque arches, fluted columns, depth gradients, and stepped architectural frames",
-        subTypes = listOf("Romanesque Arcade", "Fluted Monolith", "Colonnade Hall", "Stepped Portal", "Terra Flutes")
+        subTypes = listOf("Romanesque Arcade", "Fluted Monolith", "Colonnade Hall", "Stepped Portal", "Terra Flutes"),
+        category = PatternCategory.ARCHITECTURAL
+    ),
+    POLAR_LABYRINTH(
+        displayName = "Orbit",
+        description = "Concentric segmented orbital arcs and rhythmic polar labyrinth rings with tactile depth",
+        subTypes = listOf("Top-Right Orbit", "Bottom-Left Arc", "Center Vortex", "Horizon Nexus", "Zenith Rings"),
+        category = PatternCategory.ARCHITECTURAL
     ),
     LAVA_BLOB(
         displayName = "Liquid",
-        description = "Smooth organic Metaball physics, fluid field blending, and specular highlight reflections",
-        subTypes = listOf("Liquid Lava", "Floating Blobs", "Mercury Drops", "Thermal Chamber", "Bioluminescent Goo")
+        description = "Smooth organic fluid ribbons and floating droplets bound to your dynamic palette",
+        subTypes = listOf("Liquid Lava", "Floating Blobs", "Mercury Drops", "Thermal Chamber", "Bioluminescent Goo"),
+        category = PatternCategory.TERRAIN_ORGANIC
     ),
     STUDIO(
         displayName = "Studio",
         description = "Interactive touch canvas to freely place, drag, scale, rotate, and style Material 3 shapes",
-        subTypes = listOf("Freeform Studio", "Golden Ratio", "Minimalist Duo", "Pebble Zen", "Clover Badge")
+        subTypes = listOf("Freeform Studio", "Golden Ratio", "Minimalist Duo", "Pebble Zen", "Clover Badge"),
+        category = PatternCategory.STUDIO
     ),
     GRIDS(
         displayName = "Grids",
         description = "Minimalist multi-scale architectural grid lines, intersecting accents, and coordinate ticks",
-        subTypes = listOf("Mono Grid", "Blueprint", "Metric 10", "Cross Grid", "Zen Coordinate")
+        subTypes = listOf("Mono Grid", "Blueprint", "Metric 10", "Cross Grid", "Zen Coordinate"),
+        category = PatternCategory.ARCHITECTURAL
     ),
     SLICES(
         displayName = "Slices",
         description = "Angular geometric planar diagonal cuts, layered color divisions, and sharp diagonal paper slices",
-        subTypes = listOf("Diagonal Cut", "Tri-Slice", "Prism Blade", "Folded Slice", "Dual Angle")
+        subTypes = listOf("Diagonal Cut", "Tri-Slice", "Prism Blade", "Folded Slice", "Dual Angle"),
+        category = PatternCategory.ARCHITECTURAL
     ),
     CROSS_CURVES(
         displayName = "Cross Curves",
         description = "Interlocking bi-directional bezier wave ribbons and cross-curved woven flow bands",
-        subTypes = listOf("Woven Flow", "Sine Crossing", "Dual Ribbon", "Braid Curve", "Zen Weave")
+        subTypes = listOf("Woven Flow", "Sine Crossing", "Dual Ribbon", "Braid Curve", "Zen Weave"),
+        category = PatternCategory.TERRAIN_ORGANIC
     ),
     PAPER_RIDGES(
         displayName = "Paper",
         description = "Tactile embossed stepped paper folds, geometric shadow creases, and origami topography ridges",
-        subTypes = listOf("Origami Fold", "Stepped Crease", "Prism Ridge", "V-Fold", "Shadow Ridge")
+        subTypes = listOf("Origami Fold", "Stepped Crease", "Prism Ridge", "V-Fold", "Shadow Ridge"),
+        category = PatternCategory.TERRAIN_ORGANIC
     )
 }
 

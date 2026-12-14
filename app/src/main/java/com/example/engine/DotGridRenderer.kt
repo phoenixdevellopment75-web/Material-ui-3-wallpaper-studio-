@@ -40,74 +40,69 @@ object DotGridRenderer : WallpaperRenderer {
         }
         canvas.drawRect(0f, 0f, width, height, bgPaint)
 
-        // 2. Grid Geometry: 4 columns x 7 rows
-        val cols = 4
-        val rows = 7
+        // 2. Grid Geometry: scales cleanly with complexity (default 1.0 -> 4x7)
+        val cols = (2 + (params.complexity * 2f).toInt()).coerceIn(3, 6)
+        val rows = (4 + (params.complexity * 3f).toInt()).coerceIn(5, 10)
 
         val baseDim = minOf(width, height)
-        val dotRadius = (baseDim * 0.082f * params.scale).coerceIn(baseDim * 0.045f, baseDim * 0.11f)
+        val baseDotRadius = (baseDim * (0.32f / cols) * params.scale).coerceIn(baseDim * 0.03f, baseDim * 0.12f)
 
-        // Balanced margins: center the 4x7 matrix
+        // Balanced margins: center the matrix
         val gridWidth = width * 0.74f
         val gridHeight = height * 0.70f
 
-        val spacingX = gridWidth / (cols - 1)
-        val spacingY = gridHeight / (rows - 1)
+        val spacingX = gridWidth / (cols - 1).coerceAtLeast(1)
+        val spacingY = gridHeight / (rows - 1).coerceAtLeast(1)
 
         val startX = (width - gridWidth) / 2f
         val startY = (height - gridHeight) / 2f
 
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = AndroidColor.TRANSPARENT
+            setShadowLayer(14f, 0f, 6f, AndroidColor.argb(40, 10, 20, 15))
+        }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = if (params.isWireframe) Paint.Style.STROKE else Paint.Style.FILL
+            strokeWidth = params.lineWidth * (baseDim / 500f)
+        }
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.0f
+            color = AndroidColor.argb(35, 255, 255, 255)
+        }
+
+        canvas.save()
+        if (params.rotationDegrees != 0f) {
+            canvas.rotate(params.rotationDegrees, width / 2f, height / 2f)
+        }
+
         // 3. Render circular dots row by row
         for (row in 0 until rows) {
-            val progressY = row.toFloat() / (rows - 1) // 0.0 (top) .. 1.0 (bottom)
+            val progressY = row.toFloat() / (rows - 1).coerceAtLeast(1)
 
-            // Monotonic vertical lightness ramp:
-            // Top row is light sage/cream, bottom row is deep forest green/rich tonal color
-            val colorT = (0.85f - progressY * 0.75f).coerceIn(0.06f, 0.94f)
+            val colorT = (0.85f - progressY * 0.75f * params.colorCycleFreq).coerceIn(0.06f, 0.94f)
             val dotColor = palette.getColorAt(colorT).toArgb()
+            dotPaint.color = dotColor
 
             for (col in 0 until cols) {
                 val cx = startX + col * spacingX
                 val cy = startY + row * spacingY
+                // Subtle harmonic size modulation when distortion > 0
+                val waveMod = 1f + (params.distortion * 0.25f * kotlin.math.sin((row * 0.65f + col * 0.9f + params.seed % 100f).toDouble()).toFloat())
+                val dotRadius = (baseDotRadius * waveMod).coerceAtLeast(4f)
 
-                // Drop shadow
                 if (!params.isWireframe) {
-                    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.FILL
-                        color = AndroidColor.TRANSPARENT
-                        setShadowLayer(
-                            14f,
-                            0f,
-                            6f,
-                            AndroidColor.argb(40, 10, 20, 15)
-                        )
-                    }
                     canvas.drawCircle(cx, cy, dotRadius, shadowPaint)
                 }
 
-                // Dot Surface Fill or Wireframe
-                val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    if (params.isWireframe) {
-                        style = Paint.Style.STROKE
-                        strokeWidth = params.lineWidth * (baseDim / 500f)
-                        color = dotColor
-                    } else {
-                        style = Paint.Style.FILL
-                        color = dotColor
-                    }
-                }
                 canvas.drawCircle(cx, cy, dotRadius, dotPaint)
 
-                // Tactile rim highlight
                 if (!params.isWireframe) {
-                    val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE
-                        strokeWidth = 1.0f
-                        color = AndroidColor.argb(35, 255, 255, 255)
-                    }
                     canvas.drawCircle(cx, cy, dotRadius, rimPaint)
                 }
             }
         }
+        canvas.restore()
     }
 }

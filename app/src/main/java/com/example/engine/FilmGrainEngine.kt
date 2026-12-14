@@ -51,6 +51,7 @@ object FilmGrainEngine {
 
     /**
      * Applies high-quality procedural film grain directly to Bitmap pixels (used during wallpaper export).
+     * Uses fast xorshift32 integer PRNG in-place to avoid per-pixel object overhead at 4K.
      */
     fun applyFilmGrainToBitmap(bitmap: Bitmap, intensity: Float, seed: Long) {
         if (intensity <= 0.005f) return
@@ -58,24 +59,25 @@ object FilmGrainEngine {
         val width = bitmap.width
         val height = bitmap.height
 
-        val rng = Random(seed)
         val noiseAmp = (clampedIntensity * 52f).toInt()
         if (noiseAmp <= 0) return
+        val span = noiseAmp * 2 + 1
 
+        var state = (seed.toInt() xor 0x9E3779B9.toInt()).let { if (it == 0) 0x6C8E9CF5 else it }
         val rowPixels = IntArray(width)
         for (y in 0 until height) {
             bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
             for (x in 0 until width) {
+                state = state xor (state shl 13)
+                state = state xor (state ushr 17)
+                state = state xor (state shl 5)
+
+                val noise = ((state ushr 1) % span) - noiseAmp
                 val pixel = rowPixels[x]
                 val a = (pixel ushr 24) and 0xFF
-                var r = (pixel ushr 16) and 0xFF
-                var g = (pixel ushr 8) and 0xFF
-                var b = pixel and 0xFF
-
-                val noise = rng.nextInt(-noiseAmp, noiseAmp + 1)
-                r = (r + noise).coerceIn(0, 255)
-                g = (g + noise).coerceIn(0, 255)
-                b = (b + noise).coerceIn(0, 255)
+                val r = (((pixel ushr 16) and 0xFF) + noise).coerceIn(0, 255)
+                val g = (((pixel ushr 8) and 0xFF) + noise).coerceIn(0, 255)
+                val b = ((pixel and 0xFF) + noise).coerceIn(0, 255)
 
                 rowPixels[x] = (a shl 24) or (r shl 16) or (g shl 8) or b
             }

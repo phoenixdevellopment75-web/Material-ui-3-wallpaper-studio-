@@ -473,8 +473,54 @@ object PaletteEngine {
         gradientType = GradientType.LINEAR
     )
 
+    // Editorial Material You Dark Palettes (v2.7.0)
+    val PRESET_ESPRESSO_VELVET = ColorPalette(
+        id = "espresso_velvet",
+        name = "Espresso Velvet",
+        colors = listOf(
+            Color(0xFF120C0A), // Deep Roast
+            Color(0xFF2D1B15), // Dark Cocoa
+            Color(0xFF633B2A), // Roasted Chestnut
+            Color(0xFFA86F50), // Caramel Clay
+            Color(0xFFD9AE94), // Warm Latte
+            Color(0xFFF7EDE6)  // Oat Foam
+        ),
+        gradientType = GradientType.LINEAR
+    )
+
+    val PRESET_KYOTO_MATCHA = ColorPalette(
+        id = "kyoto_matcha",
+        name = "Kyoto Matcha",
+        colors = listOf(
+            Color(0xFF0E1711), // Moss Shadow
+            Color(0xFF1E3224), // Uji Pine
+            Color(0xFF3D6145), // Ceremony Matcha
+            Color(0xFF6F9574), // Bamboo Mist
+            Color(0xFFB4CFAC), // Soft Tea Foam
+            Color(0xFFF3F8F1)  // Washi Paper
+        ),
+        gradientType = GradientType.LINEAR
+    )
+
+    val PRESET_TERRACOTTA_STUDIO = ColorPalette(
+        id = "terracotta_studio",
+        name = "Terracotta Studio",
+        colors = listOf(
+            Color(0xFF1F110E), // Kiln Charcoal
+            Color(0xFF4B241C), // Fired Sienna
+            Color(0xFF8C4131), // Studio Clay
+            Color(0xFFC86F54), // Sunlit Terracotta
+            Color(0xFFEAA992), // Warm Peach
+            Color(0xFFFCF2ED)  // Plaster Cream
+        ),
+        gradientType = GradientType.LINEAR
+    )
+
     val allPresets = listOf(
         // Curated Light Mode & High-Luminance Pastels (L* >= 85)
+        PaletteLibrary.PIXEL_BOTANICAL,
+        PaletteLibrary.APRICOT_CLAY,
+        PaletteLibrary.GLACIER_GLASS,
         PaletteLibrary.MATCHA_LATTE,
         PaletteLibrary.STRAWBERRY_GELATO,
         PaletteLibrary.NORDIC_CLOUD,
@@ -486,6 +532,10 @@ object PaletteEngine {
         PaletteLibrary.NORDIC_MIST,
         PaletteLibrary.SAND_DUNE_CLAY,
         PaletteLibrary.PAPER_WHITE_INDIGO,
+        // Editorial Dark & Material You
+        PRESET_ESPRESSO_VELVET,
+        PRESET_KYOTO_MATCHA,
+        PRESET_TERRACOTTA_STUDIO,
         // Mountain Presets
         PRESET_ALPINE_MIST,
         PRESET_NORDIC_PINE,
@@ -563,6 +613,27 @@ object PaletteEngine {
                 PRESET_MATCHA_LATTE,
                 PRESET_DEEP_OCEAN
             )
+            com.example.engine.WallpaperPatternType.SILK_MESH -> listOf(
+                PRESET_KYOTO_MATCHA,
+                PRESET_TERRACOTTA_STUDIO,
+                PRESET_ESPRESSO_VELVET,
+                PRESET_COASTAL_DRIFT,
+                PRESET_OLED_OBSIDIAN
+            )
+            com.example.engine.WallpaperPatternType.EXPRESSIVE_BLOOMS -> listOf(
+                PaletteLibrary.PIXEL_BOTANICAL,
+                PaletteLibrary.APRICOT_CLAY,
+                PaletteLibrary.GLACIER_GLASS,
+                PRESET_BLUSH_OCHRE,
+                PRESET_SKY_LILAC
+            )
+            com.example.engine.WallpaperPatternType.TONAL_MOSAIC -> listOf(
+                PaletteLibrary.PIXEL_BOTANICAL,
+                PRESET_TERRACOTTA_STUDIO,
+                PaletteLibrary.APRICOT_CLAY,
+                PRESET_SAGE_MATRIX,
+                PRESET_COBALT_MATRIX
+            )
             com.example.engine.WallpaperPatternType.STACKED_PILLS -> listOf(
                 PRESET_WARM_OCHRE_STACK,
                 PRESET_SUNSET_HORIZON,
@@ -589,6 +660,13 @@ object PaletteEngine {
                 PRESET_COBALT_MATRIX,
                 PRESET_CREAM_PARCHMENT
             )
+            com.example.engine.WallpaperPatternType.MODULAR_BAUHAUS -> listOf(
+                PaletteLibrary.PIXEL_BOTANICAL,
+                PaletteLibrary.SAND_DUNE_CLAY,
+                PaletteLibrary.PAPER_WHITE_INDIGO,
+                PRESET_TERRACOTTA_STUDIO,
+                PRESET_SAGE_MONOLITH
+            )
             com.example.engine.WallpaperPatternType.FLUTED_ARCHES -> listOf(
                 PRESET_TERRACOTTA_RIDGE,
                 PaletteLibrary.SAND_DUNE_CLAY,
@@ -596,6 +674,13 @@ object PaletteEngine {
                 PaletteLibrary.MATCHA_CREAM,
                 PRESET_WARM_OCHRE_STACK,
                 PRESET_SLATE_CONTOUR
+            )
+            com.example.engine.WallpaperPatternType.POLAR_LABYRINTH -> listOf(
+                PRESET_ESPRESSO_VELVET,
+                PRESET_OLED_OBSIDIAN,
+                PRESET_KYOTO_MATCHA,
+                PRESET_SLATE_CONTOUR,
+                PRESET_TERRACOTTA_STUDIO
             )
             com.example.engine.WallpaperPatternType.LAVA_BLOB -> listOf(
                 PRESET_SUNSET_HORIZON,

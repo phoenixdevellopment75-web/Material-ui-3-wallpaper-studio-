@@ -36,7 +36,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import com.example.BuildConfig
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +71,7 @@ data class WallpaperUiState(
     val settings: AppSettingsState = AppSettingsState(),
     val snackbarMessage: String? = null,
     val isSuccessMessage: Boolean = true,
+    val seedHistoryCount: Int = 0,
     // AI Integration Settings States
     val selectedAiProvider: AiProvider = AiProvider.GEMINI,
     val availableModels: Map<AiProvider, List<String>> = emptyMap(),
@@ -93,6 +95,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var previewRenderJob: Job? = null
     private var lastRenderParams: WallpaperParams? = null
+    private val seedHistory = ArrayDeque<Long>()
 
     init {
         // Prepopulate default models
@@ -125,14 +128,13 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // Collect last selected style
+        // Restore last selected style once on initial load without artificial delay
         viewModelScope.launch {
-            settingsRepository.lastSelectedStyleFlow.collect { styleName ->
-                if (!styleName.isNullOrBlank()) {
-                    val found = WallpaperPatternType.entries.find { it.name == styleName || it.displayName == styleName }
-                    if (found != null && _uiState.value.params.patternType != found) {
-                        setPatternType(found, persist = false)
-                    }
+            val styleName = settingsRepository.lastSelectedStyleFlow.firstOrNull()
+            if (!styleName.isNullOrBlank()) {
+                val found = WallpaperPatternType.entries.find { it.name == styleName || it.displayName == styleName }
+                if (found != null && _uiState.value.params.patternType != found) {
+                    setPatternType(found, persist = false)
                 }
             }
         }
@@ -144,10 +146,10 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        // First-launch changelog modal check (versionCode = 4)
+        // First-launch changelog modal check synced with BuildConfig.VERSION_CODE
         viewModelScope.launch {
             settingsRepository.lastSeenVersionCodeFlow.collect { lastCode ->
-                val currentVersionCode = 4
+                val currentVersionCode = BuildConfig.VERSION_CODE
                 if (currentVersionCode > lastCode) {
                     _uiState.update { it.copy(isChangelogOpen = true, lastSeenVersionCode = lastCode) }
                 } else {
@@ -418,7 +420,8 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         val colorsCount = _uiState.value.params.palette.colors.size.coerceAtLeast(1)
         val maxZ = maxOf(
             currentShapes.maxOfOrNull { it.zIndex } ?: 0,
-            currentTexts.maxOfOrNull { it.zIndex } ?: 0
+            currentTexts.maxOfOrNull { it.zIndex } ?: 0,
+            _uiState.value.params.customImages.maxOfOrNull { it.zIndex } ?: 0
         ) + 1
         val newText = StudioTextLayer(
             id = UUID.randomUUID().toString(),
@@ -431,7 +434,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         )
         val updatedList = currentTexts + newText
         updateParams { it.copy(customTexts = updatedList) }
-        _uiState.update { it.copy(selectedTextId = newText.id, selectedShapeId = null) }
+        _uiState.update { it.copy(selectedTextId = newText.id, selectedShapeId = null, selectedImageId = null) }
     }
 
     fun updateTextLayerContent(id: String, newText: String) {
@@ -612,26 +615,26 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun bringTextToFront(id: String) {
-        val currentTexts = _uiState.value.params.customTexts
-        val currentShapes = _uiState.value.params.customShapes
+        val params = _uiState.value.params
         val maxZ = maxOf(
-            currentShapes.maxOfOrNull { it.zIndex } ?: 0,
-            currentTexts.maxOfOrNull { it.zIndex } ?: 0
+            params.customShapes.maxOfOrNull { it.zIndex } ?: 0,
+            params.customTexts.maxOfOrNull { it.zIndex } ?: 0,
+            params.customImages.maxOfOrNull { it.zIndex } ?: 0
         ) + 1
-        val updated = currentTexts.map {
+        val updated = params.customTexts.map {
             if (it.id == id) it.copy(zIndex = maxZ) else it
         }
         updateParams { it.copy(customTexts = updated) }
     }
 
     fun sendTextToBack(id: String) {
-        val currentTexts = _uiState.value.params.customTexts
-        val currentShapes = _uiState.value.params.customShapes
+        val params = _uiState.value.params
         val minZ = minOf(
-            currentShapes.minOfOrNull { it.zIndex } ?: 0,
-            currentTexts.minOfOrNull { it.zIndex } ?: 0
+            params.customShapes.minOfOrNull { it.zIndex } ?: 0,
+            params.customTexts.minOfOrNull { it.zIndex } ?: 0,
+            params.customImages.minOfOrNull { it.zIndex } ?: 0
         ) - 1
-        val updated = currentTexts.map {
+        val updated = params.customTexts.map {
             if (it.id == id) it.copy(zIndex = minZ) else it
         }
         updateParams { it.copy(customTexts = updated) }
@@ -945,7 +948,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     fun dismissChangelog() {
         _uiState.update { it.copy(isChangelogOpen = false) }
         viewModelScope.launch {
-            settingsRepository.saveLastSeenVersionCode(4)
+            settingsRepository.saveLastSeenVersionCode(BuildConfig.VERSION_CODE)
         }
     }
 
@@ -970,9 +973,14 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addCustomShape(type: CustomShapeType) {
-        val currentShapes = _uiState.value.params.customShapes
-        val colorsCount = _uiState.value.params.palette.colors.size.coerceAtLeast(1)
-        val nextZ = (currentShapes.maxOfOrNull { it.zIndex } ?: -1) + 1
+        val params = _uiState.value.params
+        val currentShapes = params.customShapes
+        val colorsCount = params.palette.colors.size.coerceAtLeast(1)
+        val nextZ = maxOf(
+            currentShapes.maxOfOrNull { it.zIndex } ?: -1,
+            params.customTexts.maxOfOrNull { it.zIndex } ?: -1,
+            params.customImages.maxOfOrNull { it.zIndex } ?: -1
+        ) + 1
         val newShape = CustomCanvasShape(
             id = UUID.randomUUID().toString(),
             type = type,
@@ -986,7 +994,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
         )
         val updatedList = currentShapes + newShape
         updateParams { it.copy(customShapes = updatedList) }
-        _uiState.update { it.copy(selectedShapeId = newShape.id) }
+        _uiState.update { it.copy(selectedShapeId = newShape.id, selectedTextId = null, selectedImageId = null) }
     }
 
     fun updateShapePosition(id: String, normX: Float, normY: Float) {
@@ -1037,18 +1045,26 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun bringShapeToFront(id: String) {
-        val currentShapes = _uiState.value.params.customShapes
-        val maxZ = (currentShapes.maxOfOrNull { it.zIndex } ?: 0) + 1
-        val updated = currentShapes.map {
+        val params = _uiState.value.params
+        val maxZ = maxOf(
+            params.customShapes.maxOfOrNull { it.zIndex } ?: 0,
+            params.customTexts.maxOfOrNull { it.zIndex } ?: 0,
+            params.customImages.maxOfOrNull { it.zIndex } ?: 0
+        ) + 1
+        val updated = params.customShapes.map {
             if (it.id == id) it.copy(zIndex = maxZ) else it
         }
         updateParams { it.copy(customShapes = updated) }
     }
 
     fun sendShapeToBack(id: String) {
-        val currentShapes = _uiState.value.params.customShapes
-        val minZ = (currentShapes.minOfOrNull { it.zIndex } ?: 0) - 1
-        val updated = currentShapes.map {
+        val params = _uiState.value.params
+        val minZ = minOf(
+            params.customShapes.minOfOrNull { it.zIndex } ?: 0,
+            params.customTexts.minOfOrNull { it.zIndex } ?: 0,
+            params.customImages.minOfOrNull { it.zIndex } ?: 0
+        ) - 1
+        val updated = params.customShapes.map {
             if (it.id == id) it.copy(zIndex = minZ) else it
         }
         updateParams { it.copy(customShapes = updated) }
@@ -1216,7 +1232,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
 
-        _uiState.update { it.copy(selectedShapeId = generated.firstOrNull()?.id) }
+        _uiState.update { it.copy(selectedShapeId = generated.firstOrNull()?.id, selectedTextId = null, selectedImageId = null) }
         updateParams { it.copy(customShapes = generated) }
     }
 
@@ -1225,21 +1241,43 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun resetToDefaults() {
+        seedHistory.clear()
         _uiState.update {
             it.copy(
                 params = WallpaperParams(),
                 settings = AppSettingsState(),
-                selectedShapeId = null
+                selectedShapeId = null,
+                selectedTextId = null,
+                selectedImageId = null,
+                seedHistoryCount = 0
             )
         }
-        generatePreview(debounceMs = 0, minDurationMs = 1800L)
+        generatePreview(debounceMs = 0)
+    }
+
+    fun resetTuning() {
+        updateParams { p ->
+            p.copy(
+                scale = 1.0f,
+                complexity = 1.0f,
+                distortion = 0.5f,
+                lineWidth = 2.0f,
+                colorCycleFreq = 1.0f,
+                rotationDegrees = 0.0f,
+                isWireframe = false,
+                contrast = 1.0f,
+                brightness = 0.0f,
+                filmGrain = 0.0f
+            )
+        }
+        showSnackbar("Tuning reset to defaults", true)
     }
 
     fun updateParams(minDurationMs: Long = 0L, transform: (WallpaperParams) -> WallpaperParams) {
         _uiState.update { current ->
             current.copy(params = transform(current.params))
         }
-        generatePreview(debounceMs = 50, minDurationMs = minDurationMs)
+        generatePreview(debounceMs = 35, minDurationMs = minDurationMs)
     }
 
     fun onGenerateOrShuffleClicked() {
@@ -1251,14 +1289,33 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun randomizeSeed() {
+        val currentSeed = _uiState.value.params.seed
+        seedHistory.addLast(currentSeed)
+        if (seedHistory.size > 24) seedHistory.removeFirst()
         val newSeed = (MathUtils.FastRandom(System.nanoTime()).nextFloat() * 1000000).toLong()
-        updateParams(minDurationMs = 1800L) { it.copy(seed = newSeed) }
+        _uiState.update { it.copy(seedHistoryCount = seedHistory.size) }
+        updateParams { it.copy(seed = newSeed) }
+    }
+
+    fun undoSeed() {
+        val prevSeed = seedHistory.removeLastOrNull() ?: return
+        _uiState.update { it.copy(seedHistoryCount = seedHistory.size) }
+        updateParams { it.copy(seed = prevSeed) }
+    }
+
+    fun reversePaletteOrder() {
+        val current = _uiState.value.params.palette
+        val reversed = current.copy(
+            id = "${current.id}_rev",
+            colors = current.colors.reversed()
+        )
+        setPalette(reversed)
     }
 
     fun setPatternType(type: WallpaperPatternType, persist: Boolean = true) {
         val stylePalette = PaletteEngine.getDefaultPaletteForPattern(type)
-        _uiState.update { it.copy(selectedShapeId = null) }
-        updateParams(minDurationMs = 1800L) {
+        _uiState.update { it.copy(selectedShapeId = null, selectedTextId = null, selectedImageId = null) }
+        updateParams {
             it.copy(
                 patternType = type,
                 subTypeIndex = 0,
@@ -1378,19 +1435,22 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveToGallery(context: Context) {
         viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true, showExportDialog = false) }
-            val res = _uiState.value.settings.resolutionPreset
+            val currentSettings = _uiState.value.settings
+            val res = currentSettings.resolutionPreset
             val result = WallpaperExporter.saveToGallery(
                 context = context,
                 params = _uiState.value.params,
                 targetWidth = res.width,
-                targetHeight = res.height
+                targetHeight = res.height,
+                format = currentSettings.exportFormat,
+                supersample = currentSettings.subSamplingEnabled
             )
             when (result) {
                 is ExportResult.SavedToGallery -> {
                     _uiState.update {
                         it.copy(
                             isExporting = false,
-                            snackbarMessage = "Saved to Gallery (${res.width}x${res.height})!",
+                            snackbarMessage = "Saved to Gallery (${res.width}x${res.height} ${currentSettings.exportFormat.extension.uppercase()})!",
                             isSuccessMessage = true
                         )
                     }
@@ -1414,13 +1474,15 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     fun setSystemWallpaper(context: Context, target: WallpaperTarget) {
         viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true, showExportDialog = false) }
-            val res = _uiState.value.settings.resolutionPreset
+            val currentSettings = _uiState.value.settings
+            val res = currentSettings.resolutionPreset
             val result = WallpaperExporter.applyAsSystemWallpaper(
                 context = context,
                 params = _uiState.value.params,
                 target = target,
                 targetWidth = res.width,
-                targetHeight = res.height
+                targetHeight = res.height,
+                supersample = currentSettings.subSamplingEnabled
             )
             when (result) {
                 is ExportResult.AppliedToSystem -> {
@@ -1476,19 +1538,26 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun generatePreview(debounceMs: Long, minDurationMs: Long = 0L) {
+        val currentParams = _uiState.value.params
+        if (currentParams.patternType == WallpaperPatternType.STUDIO) {
+            previewRenderJob?.cancel()
+            _uiState.update { it.copy(isGeneratingPreview = false) }
+            return
+        }
+
         previewRenderJob?.cancel()
         previewRenderJob = viewModelScope.launch {
             if (debounceMs > 0) delay(debounceMs)
             val startTime = System.currentTimeMillis()
             _uiState.update { it.copy(isGeneratingPreview = true) }
 
-            val currentParams = _uiState.value.params
-            val aspect = currentParams.aspectRatio
-            val previewWidth = 540
-            val previewHeight = (previewWidth / aspect.ratio).toInt().coerceIn(360, 1200)
+            val paramsSnapshot = _uiState.value.params
+            val aspect = paramsSnapshot.aspectRatio
+            val previewWidth = 600
+            val previewHeight = (previewWidth / aspect.ratio).toInt().coerceIn(360, 1340)
 
             val bitmap = withContext(Dispatchers.Default) {
-                ProceduralRenderer.renderToBitmap(previewWidth, previewHeight, currentParams)
+                ProceduralRenderer.renderToBitmap(previewWidth, previewHeight, paramsSnapshot)
             }
 
             if (minDurationMs > 0L) {
@@ -1499,24 +1568,18 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
 
-            val oldBitmap = _uiState.value.previewBitmap
             _uiState.update {
                 it.copy(
                     previewBitmap = bitmap,
                     isGeneratingPreview = false
                 )
             }
-            if (oldBitmap != null && oldBitmap != bitmap && !oldBitmap.isRecycled) {
-                oldBitmap.recycle()
-            }
-            lastRenderParams = currentParams
+            lastRenderParams = paramsSnapshot
         }
     }
 
     override fun onCleared() {
         super.onCleared()
-        _uiState.value.previewBitmap?.let {
-            if (!it.isRecycled) it.recycle()
-        }
+        previewRenderJob?.cancel()
     }
 }

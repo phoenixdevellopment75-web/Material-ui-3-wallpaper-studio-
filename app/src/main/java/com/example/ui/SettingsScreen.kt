@@ -121,9 +121,10 @@ enum class ThemeMode(val label: String) {
 }
 
 enum class StaticThemePreset(val label: String, val description: String) {
+    SAGE_BOTANICAL("Sage Botanical", "Fresh Material You botanical sage, celadon, and cream tones"),
     WARM_SAND("Warm Sand", "Earthy terracotta, warm clay, and cream tones"),
     NORDIC_SLATE("Nordic Slate", "Cool minimalist indigo, steel blue, and slate"),
-    OLED_OBSIDIAN("OLED Obsidian", "Pure deep true-black OLED background with lilac accents")
+    OLED_OBSIDIAN("OLED Obsidian", "Pure deep true-black OLED background with sage accents")
 }
 
 enum class RenderResolutionPreset(val label: String, val width: Int, val height: Int) {
@@ -1637,7 +1638,7 @@ private fun AboutDetail(
                 modifier = Modifier.padding(bottom = 8.dp)
             ) {
                 Text(
-                    text = "Version 2.6.0 • Material 3 Astroid Token",
+                    text = "Version 2.7.0 • Material 3 Expressive",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1722,13 +1723,13 @@ private fun AboutDetail(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "What's New in v2.6.0",
+                            text = "What's New in v2.7.0",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Anchored M3 bottom sheets, vector shapes, stroke weights & speed",
+                            text = "Material 3 Expressive UI, new engines, smoother canvas & bug fixes",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

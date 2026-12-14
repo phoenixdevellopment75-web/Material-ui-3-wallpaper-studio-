@@ -169,7 +169,53 @@ object PaletteLibrary {
         isDarkBackground = false
     )
 
+    // Pinterest Material You 3 Expressive Editorial Palettes
+    val PIXEL_BOTANICAL = ColorPalette(
+        id = "light_pixel_botanical",
+        name = "Pixel Botanical",
+        colors = listOf(
+            Color(0xFFF5F8F2), // Airy leaf chalk
+            Color(0xFF3E6B48), // Botanical moss
+            Color(0xFF7FA67B), // Sage eucalyptus
+            Color(0xFFD8E6CF), // Soft celadon
+            Color(0xFF233F2A)  // Deep forest ink
+        ),
+        gradientType = GradientType.LINEAR,
+        isDarkBackground = false
+    )
+
+    val APRICOT_CLAY = ColorPalette(
+        id = "light_apricot_clay",
+        name = "Apricot Clay",
+        colors = listOf(
+            Color(0xFFFDF7F3), // Warm linen
+            Color(0xFFE08C6D), // Terracotta apricot
+            Color(0xFFF2C2AB), // Peach blush
+            Color(0xFFA9553B), // Burnt clay
+            Color(0xFF472318)  // Espresso umber
+        ),
+        gradientType = GradientType.LINEAR,
+        isDarkBackground = false
+    )
+
+    val GLACIER_GLASS = ColorPalette(
+        id = "light_glacier_glass",
+        name = "Glacier Glass",
+        colors = listOf(
+            Color(0xFFF3F8FC), // Frost white
+            Color(0xFF3F779B), // Glacial slate
+            Color(0xFF79ACC9), // Clear fjord
+            Color(0xFFC5DFEE), // Ice mist
+            Color(0xFF1A3A52)  // Deep arctic
+        ),
+        gradientType = GradientType.LINEAR,
+        isDarkBackground = false
+    )
+
     val lightModePalettes: List<ColorPalette> = listOf(
+        PIXEL_BOTANICAL,
+        APRICOT_CLAY,
+        GLACIER_GLASS,
         MATCHA_LATTE,
         STRAWBERRY_GELATO,
         NORDIC_CLOUD,

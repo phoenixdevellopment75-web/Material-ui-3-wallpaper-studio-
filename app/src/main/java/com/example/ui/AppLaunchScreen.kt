@@ -55,8 +55,7 @@ fun AppLaunchScreen(
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
-        // Hold for minimum duration of 1.8 seconds (1800ms)
-        delay(1800L)
+        delay(850L)
         onLaunchComplete()
     }
 
@@ -77,11 +76,11 @@ fun AppLaunchScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Loading...",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 0.5.sp
+                text = "Wallpaper Studio",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                letterSpacing = 0.2.sp
             )
         }
     }

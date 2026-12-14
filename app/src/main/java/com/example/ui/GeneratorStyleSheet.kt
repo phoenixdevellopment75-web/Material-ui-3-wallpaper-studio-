@@ -1,32 +1,39 @@
 package com.example.ui
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Grain
-import androidx.compose.material.icons.filled.LineStyle
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +44,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -44,25 +52,32 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.AspectRatioPreset
+import com.example.engine.PatternCategory
+import com.example.engine.ProceduralRenderer
 import com.example.engine.WallpaperParams
 import com.example.engine.WallpaperPatternType
+import com.example.palette.ColorPalette
+import com.example.palette.PaletteEngine
 
 /**
  * Compact, content-wrapping bottom sheet wrapper for Generator Style & Tuning.
- * Hugs its content without vertical dead space, sliding up smoothly from the bottom.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +89,6 @@ fun GeneratorStyleBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        // Wrap height to content so it only takes as much space as it needs
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
@@ -99,7 +113,6 @@ fun GeneratorStyleBottomSheet(
                 .padding(bottom = 16.dp)
                 .wrapContentHeight()
         ) {
-            // Header Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -114,14 +127,14 @@ fun GeneratorStyleBottomSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Real-time canvas tuning",
+                        text = "Browse 18 engines & tune parameters live",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(
                     onClick = onDismissRequest,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -131,15 +144,14 @@ fun GeneratorStyleBottomSheet(
                 }
             }
 
-            // Compact content: Only occupies necessary height
             content()
         }
     }
 }
 
 /**
- * Compact, bottom-anchored bottom sheet for Generator Style & Tuning.
- * Hugs content height so the top canvas remains an unblocked, live-updating preview.
+ * Material 3 Expressive Style & Tuning Sheet with live visual engine cards,
+ * category filters, subtype variations, parametric sliders, and tone controls.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,11 +161,13 @@ fun GeneratorStyleSheet(
     onParamsChange: ((WallpaperParams) -> WallpaperParams) -> Unit,
     onPatternSelect: (WallpaperPatternType) -> Unit,
     onAspectRatioChange: (AspectRatioPreset) -> Unit,
+    onResetTuning: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
     var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedCategory by remember { mutableStateOf(PatternCategory.ALL) }
     val tabTitles = listOf("Pattern", "Tuning", "Geometry")
 
     GeneratorStyleBottomSheet(
@@ -163,7 +177,6 @@ fun GeneratorStyleSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Category Tab Row
             PrimaryTabRow(
                 selectedTabIndex = selectedTab,
                 modifier = Modifier.fillMaxWidth(),
@@ -189,79 +202,76 @@ fun GeneratorStyleSheet(
                 }
             }
 
-            // Scrollable Content for active tab - strictly compact & height constrained
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 when (selectedTab) {
-                    0 -> { // Pattern & Subtypes
-                        Text(
-                            text = "Architectural Patterns",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    0 -> { // Visual Style Gallery & Subtypes
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            WallpaperPatternType.entries.forEach { pattern ->
-                                val isSelected = pattern == params.patternType
+                            PatternCategory.entries.forEach { category ->
+                                val isCatSelected = category == selectedCategory
                                 FilterChip(
-                                    selected = isSelected,
+                                    selected = isCatSelected,
                                     onClick = {
                                         if (hapticStrength != HapticStrength.OFF) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
-                                        onPatternSelect(pattern)
+                                        selectedCategory = category
                                     },
-                                    label = { Text(pattern.displayName) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = getPatternIcon(pattern),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(16.dp)
+                                    label = { Text(category.displayName) },
+                                    shape = CircleShape,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    )
                                 )
                             }
                         }
 
-                        // Subtypes
+                        // Subtypes for active pattern
                         if (params.patternType.subTypes.isNotEmpty()) {
-                            Text(
-                                text = "Pattern Style Variations",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                params.patternType.subTypes.forEachIndexed { index, subType ->
-                                    val isSelected = params.subTypeIndex == index
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = {
-                                            if (hapticStrength != HapticStrength.OFF) {
-                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            }
-                                            onParamsChange { it.copy(subTypeIndex = index) }
-                                        },
-                                        label = { Text(subType) },
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "${params.patternType.displayName} Variations",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = params.patternType.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    params.patternType.subTypes.forEachIndexed { index, subType ->
+                                        val isSelected = params.subTypeIndex == index
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = {
+                                                if (hapticStrength != HapticStrength.OFF) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onParamsChange { it.copy(subTypeIndex = index) }
+                                            },
+                                            label = { Text(subType) },
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -272,7 +282,7 @@ fun GeneratorStyleSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Wireframe Outline Mode",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -291,10 +301,74 @@ fun GeneratorStyleSheet(
                                 }
                             )
                         }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        // 2-Column Visual Pattern Cards
+                        val filteredPatterns = remember(selectedCategory) {
+                            if (selectedCategory == PatternCategory.ALL) {
+                                WallpaperPatternType.entries
+                            } else {
+                                WallpaperPatternType.entries.filter { it.category == selectedCategory }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            filteredPatterns.chunked(2).forEach { rowPatterns ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowPatterns.forEach { pattern ->
+                                        PatternPreviewCard(
+                                            pattern = pattern,
+                                            isSelected = pattern == params.patternType,
+                                            palette = if (pattern == params.patternType) params.palette else PaletteEngine.getDefaultPaletteForPattern(pattern),
+                                            onClick = {
+                                                if (hapticStrength != HapticStrength.OFF) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onPatternSelect(pattern)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (rowPatterns.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     1 -> { // Parametric Tuning
-                        // Complexity Slider
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Parameters",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    if (hapticStrength != HapticStrength.OFF) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onResetTuning()
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.testTag("reset_tuning_button")
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Reset", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -314,7 +388,6 @@ fun GeneratorStyleSheet(
                             )
                         }
 
-                        // Stroke Weight / Line Width Slider
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -334,7 +407,6 @@ fun GeneratorStyleSheet(
                             )
                         }
 
-                        // Scale Slider
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -354,7 +426,6 @@ fun GeneratorStyleSheet(
                             )
                         }
 
-                        // Distortion / Turbulence
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -374,7 +445,6 @@ fun GeneratorStyleSheet(
                             )
                         }
 
-                        // Film Grain Overlay Noise Slider
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -408,7 +478,6 @@ fun GeneratorStyleSheet(
                             )
                         }
 
-                        // Pattern-specific: Stacked Pills
                         if (params.patternType == WallpaperPatternType.STACKED_PILLS) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                             Text(
@@ -450,7 +519,7 @@ fun GeneratorStyleSheet(
                         }
                     }
 
-                    2 -> { // Geometry & Aspect Ratio
+                    2 -> { // Geometry, Tone & Aspect Ratio
                         Text(
                             text = "Canvas Aspect Ratio",
                             style = MaterialTheme.typography.labelMedium,
@@ -481,7 +550,6 @@ fun GeneratorStyleSheet(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-                        // Rotation Degrees
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -501,7 +569,6 @@ fun GeneratorStyleSheet(
                             )
                         }
 
-                        // Color Shift
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -520,9 +587,139 @@ fun GeneratorStyleSheet(
                                 valueRange = 0.5f..3.0f
                             )
                         }
+
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(text = "Contrast", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = String.format("%.2fx", params.contrast),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Slider(
+                                value = params.contrast,
+                                onValueChange = { c -> onParamsChange { it.copy(contrast = c) } },
+                                valueRange = 0.7f..1.5f
+                            )
+                        }
+
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(text = "Brightness", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = String.format("%+.0f%%", params.brightness * 100f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Slider(
+                                value = params.brightness,
+                                onValueChange = { b -> onParamsChange { it.copy(brightness = b) } },
+                                valueRange = -0.25f..0.25f
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PatternPreviewCard(
+    pattern: WallpaperPatternType,
+    isSelected: Boolean,
+    palette: ColorPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val thumbBitmap by produceState<Bitmap?>(initialValue = null, pattern, palette.id) {
+        value = ProceduralRenderer.renderToBitmap(
+            width = 108,
+            height = 144,
+            params = WallpaperParams(
+                patternType = pattern,
+                palette = palette,
+                seed = 4242L
+            )
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .testTag("pattern_card_${pattern.name.lowercase()}")
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.15f)
+                    .background(palette.colors.firstOrNull() ?: MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                if (thumbBitmap != null) {
+                    Image(
+                        bitmap = thumbBitmap!!.asImageBitmap(),
+                        contentDescription = pattern.displayName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                if (isSelected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(24.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = getPatternIcon(pattern),
+                    contentDescription = null,
+                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = pattern.displayName,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

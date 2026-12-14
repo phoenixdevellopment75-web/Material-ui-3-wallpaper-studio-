@@ -56,7 +56,7 @@ object UpdateChecker {
 
     private const val GITHUB_API_URL =
         "https://api.github.com/repos/phoenixdevellopment75-web/Material-ui-3-wallpaper-studio-/releases/latest"
-    const val CURRENT_VERSION_TAG = "v2.6.0"
+    const val CURRENT_VERSION_TAG = "v2.7.0"
 
     /**
      * Checks whether a new version exists on GitHub.
@@ -105,11 +105,12 @@ object UpdateChecker {
      */
     fun isRemoteVersionNewer(remoteTag: String, currentTag: String): Boolean {
         if (remoteTag.isBlank()) return false
-        val cleanRemote = remoteTag.removePrefix("v").removePrefix("V").trim()
-        val cleanCurrent = currentTag.removePrefix("v").removePrefix("V").trim()
+        val semverRegex = Regex("(\\d+(?:\\.\\d+)+)")
+        val remoteMatch = semverRegex.find(remoteTag)?.value ?: return false
+        val currentMatch = semverRegex.find(currentTag)?.value ?: return false
 
-        val remoteParts = cleanRemote.split(".").mapNotNull { it.toIntOrNull() }
-        val currentParts = cleanCurrent.split(".").mapNotNull { it.toIntOrNull() }
+        val remoteParts = remoteMatch.split(".").mapNotNull { it.toIntOrNull() }
+        val currentParts = currentMatch.split(".").mapNotNull { it.toIntOrNull() }
 
         val maxLen = maxOf(remoteParts.size, currentParts.size)
         for (i in 0 until maxLen) {
