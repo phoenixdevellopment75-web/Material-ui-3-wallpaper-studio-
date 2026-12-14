@@ -183,7 +183,7 @@ fun StudioTouchCanvas(
                 )
                 .let { mod ->
                     when (params.backgroundConfig.mode) {
-                        BackgroundMode.SOLID_COLOR -> mod.background(primaryBg)
+                        BackgroundMode.SOLID -> mod.background(primaryBg)
                         BackgroundMode.RADIAL_GRADIENT -> mod.background(Brush.radialGradient(bgColors))
                         BackgroundMode.LINEAR_GRADIENT -> {
                             val rad = Math.toRadians(params.backgroundConfig.angleDegrees.toDouble())
@@ -197,11 +197,10 @@ fun StudioTouchCanvas(
                                 )
                             )
                         }
-                        BackgroundMode.PALETTE_AUTO -> mod.background(Brush.verticalGradient(bgColors))
                     }
                 }
                 // Two-finger multi-touch transform (Pinch-to-scale & rotate directly on canvas)
-                .pointerInput(selectedShapeId, selectedTextId, selectedImageId, selectedItemIds, params.scale) {
+                .pointerInput(listOf(selectedShapeId, selectedTextId, selectedImageId, selectedItemIds, params.scale)) {
                     detectTransformGestures { _, _, zoom, rotation ->
                         if (isMultiSelectMode && selectedItemIds.isNotEmpty()) {
                             if (zoom != 1f) {
@@ -248,7 +247,7 @@ fun StudioTouchCanvas(
                     }
                 }
                 // Tap hit testing & selection for shapes, texts, and photo layers
-                .pointerInput(params.customShapes, params.customTexts, params.customImages, isMultiSelectMode, params.scale) {
+                .pointerInput(listOf(params.customShapes, params.customTexts, params.customImages, isMultiSelectMode, params.scale)) {
                     detectTapGestures(
                         onTap = { tapOffset ->
                             val canvasW = size.width.toFloat()
@@ -292,7 +291,7 @@ fun StudioTouchCanvas(
                     )
                 }
                 // Zero-friction drag & direct 8-point resize & stretch handles
-                .pointerInput(selectedShapeId, selectedTextId, selectedImageId, selectedItemIds, isMultiSelectMode, params.customShapes, params.customTexts, params.customImages, params.scale) {
+                .pointerInput(listOf(selectedShapeId, selectedTextId, selectedImageId, selectedItemIds, isMultiSelectMode, params.customShapes, params.customTexts, params.customImages, params.scale)) {
                     detectDragGestures(
                         onDragStart = { startOffset ->
                             localDragOffset = Offset.Zero

@@ -73,7 +73,7 @@ object ProceduralM3Assembler {
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         when (params.backgroundConfig.mode) {
-            BackgroundMode.SOLID_COLOR -> {
+            BackgroundMode.SOLID -> {
                 bgPaint.color = bgArgb
                 canvas.drawRect(0f, 0f, width, height, bgPaint)
             }
@@ -93,14 +93,6 @@ object ProceduralM3Assembler {
                 bgPaint.shader = LinearGradient(
                     width / 2f - dx, height / 2f - dy,
                     width / 2f + dx, height / 2f + dy,
-                    bgArgb, bgSecond,
-                    Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(0f, 0f, width, height, bgPaint)
-            }
-            BackgroundMode.PALETTE_AUTO -> {
-                bgPaint.shader = LinearGradient(
-                    0f, 0f, 0f, height,
                     bgArgb, bgSecond,
                     Shader.TileMode.CLAMP
                 )
